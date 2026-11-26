@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+table { border-collapse: collapse; display: inline-block; max-width: 100%; overflow-x: auto; }
+th, td { border: 1px solid #999; padding: 0.3em 0.6em; }
+th[scope="row"] { text-align: left; }
+th[scope="row"], th[scope="row"] ~ td { vertical-align: top; }
+th[scope="row"] ~ td { overflow-wrap: anywhere; }
+td pre { white-space: pre-wrap; width: auto; margin: 0; }
+th[scope="row"] ~ td pre > code { display: flex; flex-direction: column; }
+th[scope="row"] ~ td pre > code > span { padding-left: calc(var(--indent, 0) * 1ch); text-indent: calc(var(--indent, 0) * -1ch); }
+section[role="doc-endnotes"] ol { list-style: none; padding-left: 0; }
+li[role="doc-endnote"] > p:first-of-type { display: inline; margin: 0; }
+</style>
+<link rel="stylesheet" href="/default.css">
+<link rel="stylesheet" href="./default.css">
+</head>
+<body>
+<h3 id=""><a href="../../">/</a></h3>
+<h2 id="lacktone"><a href="../">lacktone</a></h2>
+<h1 id="lacktone-voices-acoustic-analysis">lacktone voices: acoustic analysis</h1>
+<p>lacktone is a sine-tone synthesizer that runs as a set of small looping shell programs. Each program sounds soft chords of pure sine tones, and as their chords overlap they form a slow, breathing drone that never quite repeats. It was made to sit beneath a noisy room and lend it a quality the room lacks; left running, it becomes a quiet, non-intrusive sonic atmosphere. This paper introduces the instrument, then follows its sound from the first chord to the deepest register it reaches.</p>
+<h2 id="contents">Contents</h2>
+<nav>
+<ul>
+<li><a href="#what-lacktone-is">What lacktone is</a></li>
+<li><a href="#what-it-sounds-like">What it sounds like</a></li>
+<li><a href="#who-it-is-for">Who it is for</a></li>
+<li><a href="#a-first-listen">A first listen</a></li>
+<li><a href="#how-the-figures-were-made">How the figures were made</a></li>
+<li><a href="#the-notes">The notes</a></li>
+<li><a href="#the-three-chords">The three chords</a></li>
+<li><a href="#how-a-voice-breathes">How a voice breathes</a></li>
+<li><a href="#phase-drift-and-the-chorus">Phase, drift and the chorus</a></li>
+<li><a href="#the-c-sets-in-continuous-play">The C sets in continuous play</a></li>
+<li><a href="#the-restated-chorus">The restated chorus</a></li>
+<li><a href="#floor-bass-under-every-chord">Floor: bass under every chord</a></li>
+<li><a href="#deep-and-low-from-grain-to-throb">Deep and low: from grain to throb</a></li>
+<li><a href="#extension-time-for-the-room">Extension: time for the room</a></li>
+<li><a href="#gain-offsets-level-matched-to-the-ear">Gain offsets: level matched to the ear</a></li>
+<li><a href="#the-family-at-a-glance">The family at a glance</a></li>
+<li><a href="#listening-notes-and-limits">Listening notes and limits</a></li>
+<li><a href="#one-phrase-many-speeds">One phrase, many speeds</a></li>
+</ul>
+</nav>
+<hr />
+<h2 id="what-lacktone-is">What lacktone is</h2>
+<p>Most drones are a single held note, or a recording looped until the seam shows. lacktone is neither. Each of its voices is a short program that plays two chords, rests, and plays them again, and each command starts a set of these voices at once. The voices run at slightly different speeds, and several of them roll a die for the length of every rest. As they drift in and out of step, their chords pile up, thin out, and lean against one another. The result is a living harmonic bed whose surface keeps changing while its character holds.</p>
+<p>Nothing in it is sampled or recorded. Every tone is a pure sine, the simplest sound there is: a single frequency with no overtones. That purity makes the instrument unusually transparent. What is heard is exactly what the voices play together, plus the room they play into.</p>
+<p>It is played from a terminal. One command starts a set of voices, and the same terminal shows a running tally of each chord as it sounds. One ctrl-c lets every voice finish the chord it is on and fall silent on its own fade, and a second ctrl-c stops everything at once. The default level is low, -55 dB, because the instrument is meant to be lived with rather than listened at.</p>
+<h2 id="what-it-sounds-like">What it sounds like</h2>
+<p>The heart of it is a single phrase. A middle C holds through everything, a pedal that never leaves. Above it, a minor third lifts to a major one, so each pass moves from shadow into light. Beneath it, two bass notes a half-step apart, Db and C, trade places, one unsettled and one at home. Eight voices play that phrase at once, each starting a little early or late, so the chords bloom, rub, clear and gather again.</p>
+<p>At close range it sounds like a softly bowed chord heard from another room: warm, slightly restless, never loud. When the minor and major thirds overlap they rub, a quick flutter that comes and goes. When the voices align, the pedal swells, and when they scatter it sinks back. No two minutes are the same, but every minute is plainly the same instrument.</p>
+<p>The family carries that phrase into seven keys and down three registers:</p>
+<ul>
+<li><strong>The C sets:</strong> the phrase at its original pitch.</li>
+<li><strong>The restated chorus:</strong> the reference chorus moved into six other keys, from Bb3 to Gb4, and once more in C with one treble tone moved into the bass.</li>
+<li><strong>Floor:</strong> adds a bass line under every chord.</li>
+<li><strong>Deep:</strong> moves the floor an octave down.</li>
+<li><strong>Low:</strong> continues below, to a 44 Hz pedal and sub-bass tones that are felt more than heard.</li>
+</ul>
+<p>The lower sets play slower and louder in proportion to their depth, so on a system with real low-frequency extension the phrase arrives as a slow, heavy throb that fills the room.</p>
+<h2 id="who-it-is-for">Who it is for</h2>
+<p>lacktone is for people who enjoy sonic landscapes: ambient drones, field recordings, the hum of a space as much as the music played in it. It is easy to leave running. One command starts it, it loops indefinitely, and at its default level it stays out of the way, building a non-intrusive atmosphere under whatever else the room holds.</p>
+<p>What such a listener may find in it:</p>
+<ul>
+<li><strong>A loop that does not wear.</strong> Each voice repeats, but rolled rests, mismatched periods and start-up timing keep the ensemble from returning at a fixed point, so there is no seam for the ear to learn and then tire of.</li>
+<li><strong>A center for a noisy room.</strong> Fans, traffic and machinery are aimless. A drone with a clear pedal and a slow harmonic motion gives the ear something to rest against, and the room's noise can recede behind it.</li>
+<li><strong>The system and the room made audible.</strong> Pure tones hide nothing. Imaging, room resonance, low-frequency extension and how a system handles very quiet material all come forward as the sets descend, and the deep sets, and the lowest of them most, come into their own on capable subwoofers.</li>
+<li><strong>A range of moods.</strong> The C sets are light enough for a working afternoon. The floor sets add body. The deep and low sets turn the room itself into part of the instrument.</li>
+<li><strong>An open instrument.</strong> Every voice is a few lines of plain text. Pitches, chord lengths, rests and levels can all be changed and heard straight away, so the instrument is as much a workshop as a sound.</li>
+</ul>
+<h2 id="a-first-listen">A first listen</h2>
+<p>A good first session moves down through the family:</p>
+<ol>
+<li><strong><code>lacks</code>:</strong> the reference chorus, eight voices at the home pitch, the sound everything else is measured against.</li>
+<li><strong><code>lack19</code></strong> (<code>lackfloor_c4</code>): the same phrase with a bass under every second chord.</li>
+<li><strong><code>lack07</code></strong> (<code>lackdeep_bb2</code>): deep Bb2 long, an octave and a step below the floor, slower and fuller.</li>
+<li><strong><code>lack02</code></strong> (<code>lackdeep_a1</code>): for systems that reach well below 30 Hz.</li>
+</ol>
+<p>Let each run for several minutes; the character of a set only emerges as its voices drift. One ctrl-c ends a set gracefully. Every set takes a gain in place of the default, for example <code>lacks -50</code>, and the bass sets keep their balance against the others at any level.</p>
+<h2 id="how-the-figures-were-made">How the figures were made</h2>
+<p>The rest of this paper explains why the instrument sounds the way it does. Its figures describe <code>lacktone.fn.bash</code> rev 6b08a931, played at the default gain of -55 dB, and come from three sources, labeled where they appear:</p>
+<ul>
+<li><strong>Arithmetic:</strong> pitches, intervals, periods, cycle counts, extension factors and gain offsets follow directly from the parameters.</li>
+<li><strong>Simulation:</strong> overlap, gaps, bass shares, clash episodes and repetition come from a time-step model of the voice schedules (20 ms steps, three runs of 20 to 25 minutes each). The model assumes about 35 ms of start-up lag per chord; the playing machine's actual lag was not measured.</li>
+<li><strong>Listening impressions:</strong> descriptions of how a property sounds are readings consistent with the arithmetic and the simulation, offered as things to listen for.</li>
+</ul>
+<p>"Roughness" here is the sensory grain two close pure tones make against each other, as measured on the Plomp-Levelt curve in Sethares's form<a href="#fn-1" role="doc-noteref"><span>[^</span>1<span>]</span></a><a href="#fn-2" role="doc-noteref"><span>[^</span>2<span>]</span></a> and scaled by the ear's critical bandwidth<a href="#fn-3" role="doc-noteref"><span>[^</span>3<span>]</span></a>. It is not dissonance in the music-theory sense.</p>
+<h2 id="the-notes">The notes</h2>
+<p>Each <code>synth sin %n</code> is a pure sine, n semitones from A4 = 440 Hz. With no overtones in play, everything heard comes from the fundamentals and how they meet.</p>
+<table>
+<thead>
+<tr><th>Chord</th><th>Played by</th><th><code>%n</code></th><th>Hz</th><th>Note</th></tr>
+</thead>
+<tbody>
+<tr><td>A1</td><td>timbres 1 and 2 (first chord)</td><td>-44</td><td>34.65</td><td>Db1</td></tr>
+<tr><td></td><td></td><td>-19.7</td><td>141.01</td><td>Db3 +30 cents</td></tr>
+<tr><td></td><td></td><td>-9</td><td>261.63</td><td>C4</td></tr>
+<tr><td></td><td></td><td>-6</td><td>311.13</td><td>Eb4</td></tr>
+<tr><td>A5</td><td>timbre 5 (first chord)</td><td>-33</td><td>65.41</td><td>C2</td></tr>
+<tr><td></td><td></td><td>-19.7, -9, -6</td><td></td><td>Db3+30c, C4, Eb4 (as A1)</td></tr>
+<tr><td>B</td><td>every timbre (second chord)</td><td>-12</td><td>220.00</td><td>A3</td></tr>
+<tr><td></td><td></td><td>-9</td><td>261.63</td><td>C4</td></tr>
+<tr><td></td><td></td><td>-5</td><td>329.63</td><td>E4</td></tr>
+<tr><td></td><td></td><td>-2</td><td>392.00</td><td>G4</td></tr>
+</tbody>
+</table>
+<p>There are six pitch classes: C, Db, Eb, E, G and A. One tone sits off the tempered grid: <code>%-19.7</code>, 30 cents sharp of Db3. In its register it adds color rather than grain, and its main contribution is to the scattered combination tones of the first chords, described below.</p>
+<p>Two features hold the phrase together:</p>
+<ul>
+<li><strong>The pedal.</strong> C4 sounds in all three chords, so it is in every voice, in both chords, all the time.</li>
+<li><strong>The swapped bass.</strong> A1 and A5 share their upper three tones and differ only underneath: Db1 under A1, C2 under A5.</li>
+</ul>
+<h2 id="the-three-chords">The three chords</h2>
+<p><strong>A5: C2, Db3+30c, C4, Eb4.</strong> A C-minor shape with no fifth and a flat second above the root. The C2 sits exactly two octaves under the pedal, which anchors the chord. Its color is Phrygian: C, Db, Eb.</p>
+<p><strong>A1: Db1, Db3+30c, C4, Eb4.</strong> The same upper voicing over a Db sub-bass. Over Db, the C4 pedal becomes a major seventh and Eb4 a ninth, so the chord reads as Dbmaj9 without third or fifth. Against the pedal, that Db is the Phrygian flat two, the bass that wants to settle onto C. A1 is the suspended twin of A5.</p>
+<p><strong>B: A3, C4, E4, G4.</strong> Am7, which is also C6, and the only chord with a major third over C (E4).</p>
+<p><strong>Within each voice,</strong> chord A gives way to chord B. Over C, Eb4 rises a semitone to E4, so every pass moves from shadow into light.</p>
+<p><strong>Across voices,</strong> the bass trades Db for C: voices on A1 hold Db while voices on A5 hold C. Which bass comes forward at any moment depends on which voices happen to be in their first chord.</p>
+<p><strong>Grain of each chord</strong> (pure-tone model, equal levels, sub-bass excluded):</p>
+<table>
+<thead>
+<tr><th>Sounding together</th><th>Roughness index</th><th>Main source</th></tr>
+</thead>
+<tbody>
+<tr><td>A1 or A5 alone</td><td>0.14 to 0.17</td><td>C4/Eb4: 49.5 Hz apart, 0.47 of a critical band</td></tr>
+<tr><td>B alone</td><td>0.34</td><td>three neighbor pairs packed into 220 to 392 Hz</td></tr>
+<tr><td>A and B overlapping</td><td>0.79 to 0.82</td><td><strong>Eb4 against E4: 18.5 Hz apart, 0.17 of a critical band</strong></td></tr>
+</tbody>
+</table>
+<p>The Eb4/E4 semitone is the grainiest pair in the whole system. Plomp and Levelt found pure-tone pairs harshest at about a quarter of a critical band<a href="#fn-1" role="doc-noteref"><span>[^</span>1<span>]</span></a>, and this pair sits close to that. It sounds only when one voice's first chord overlaps another voice's second chord. <strong>The clash belongs to the ensemble, never to a single voice.</strong></p>
+<p><strong>Combination tones</strong> point the same way. Inside B they agree with the chord: E4 minus A3 lands on 109.6 Hz (A2, -6 cents), and G4 minus C4 on 130.4 Hz (C3, -6 cents). Inside the A upper triad they scatter: 120.6 Hz (B2 -41c), 170.1 Hz (F3 -45c) and 49.5 Hz (G1 +18c). That is part of why A sounds shadowed and B clear, though at quiet playback levels it is a background effect.</p>
+<h2 id="how-a-voice-breathes">How a voice breathes</h2>
+<p><code>fade h IN STOP OUT</code>: a half-sine fade-in, a stop at STOP seconds, and a half-sine fade-out lasting OUT and ending at the stop. Each voice plays chord A, then chord B, then rests, and repeats. Every chord starts its sines from zero phase.</p>
+<table>
+<thead>
+<tr><th>Voice</th><th>Channels</th><th>A: length, fade-out, gain</th><th>B: length, fade-out, gain</th><th>Rest (s)</th><th>Period (s)</th></tr>
+</thead>
+<tbody>
+<tr><td>1a</td><td>1</td><td>2.30, 1.35, g</td><td>2.30, 0.78, g</td><td>0.54</td><td>5.14</td></tr>
+<tr><td>1b</td><td>2</td><td>2.30, 1.35, g</td><td>2.30, 0.78, g</td><td>0.50 + 1/N, N 1..49; mean 0.59</td><td>5.19 mean</td></tr>
+<tr><td>2a</td><td>1</td><td>2.52, 1.35, g</td><td>2.52, 0.78, g - 3.3 dB</td><td>1.34</td><td>6.38</td></tr>
+<tr><td>2b</td><td>2</td><td>2.52, 1.35, g</td><td>2.52, 0.78, g - 3.3 dB</td><td>1.00 + 1/N, N 1..42; mean 1.10</td><td>6.14 mean</td></tr>
+<tr><td>5a</td><td>1</td><td>2.27, 1.35, g - 1.65 dB</td><td>2.33, 0.78, g</td><td>0.54</td><td>5.14</td></tr>
+<tr><td>5b</td><td>2</td><td>2.33, 1.35, g</td><td>2.27, 0.78, g - 12.1 dB</td><td>0.52 + 1/N, N 1..42; mean 0.62</td><td>5.22 mean</td></tr>
+</tbody>
+</table>
+<p>g is the gain the voice receives. Periods are nominal, before start-up lag, and each pass adds three chord starts.</p>
+<p>What these timings do over time:</p>
+<ul>
+<li><strong>1a and 5a march in step.</strong> 2.30 + 2.30 + 0.54 and 2.27 + 2.33 + 0.54 both come to 5.14 s. They start together, so their first chords line up, then their second chords, indefinitely, drifting only by start-up lag. Together they set a steady 5.14 s pulse.</li>
+<li><strong>Timbre 2 walks slower.</strong> 6.38/5.14 = 1.24, close to 5:4, so 2a comes back around to the 1a/5a pair about every 26 s. That is the longest repeating structure in the sound.</li>
+<li><strong>The b voices roll their rests.</strong> The 1/N draw is lopsided: most rests sit near the minimum, but 8 to 10% of passes add 0.25 to 1.0 s. A b voice trails its a twin for several cycles, then jumps.</li>
+<li><strong>5b leans on its first chord.</strong> It plays B 12 dB below A, so 5b mostly supplies A5. 5a weights the other way.</li>
+<li><strong>A single voice breathes in and out.</strong> Chord A fades fully out before B begins, and the voice then rests. Continuity comes only from the other voices filling those breaths.</li>
+</ul>
+<h2 id="phase-drift-and-the-chorus">Phase, drift and the chorus</h2>
+<p>When two voices sound the same tone at overlapping times, what reaches the ear depends on their start-time offset dt. Each chord restarts its sine at zero phase, so two copies of a tone at frequency f sit 2 pi f dt apart in phase. Together they range from +6 dB (in phase) to silence (opposed), and where the cancellation falls depends on frequency: a 1.28 ms offset cancels G4 at 392 Hz, while cancelling C2 at 65 Hz takes 7.6 ms. <strong>Every overlap of matching chords lays down its own comb-filter coloring, redrawn on each pass</strong>, much as a rotating speaker sweeps its notches through a held organ chord.</p>
+<p>Three things move the offsets:</p>
+<ul>
+<li><strong>Start-up lag</strong> of a few to tens of milliseconds scrambles phase above about 30 Hz from pass to pass.</li>
+<li><strong>Rolled rests</strong> shift the b voices by 20 to 1000 ms.</li>
+<li><strong>Mismatched periods</strong> walk timbre 2 against the 1a/5a pair by about 1.2 s a cycle.</li>
+</ul>
+<p>The pedal is summed from as many as eight voices at once. In the simulation its combined level varies by about 5 dB (standard deviation) from chord to chord in every multi-voice set, so the pedal never settles at one level. This is the chorus at the heart of the sound. Doubled voices (two 5a, two 5b) add pairs whose phases scramble independently, which deepens the swirl. If there were no start-up lag, the doubled pairs would lock and the coloring would freeze in place.</p>
+<h2 id="the-c-sets-in-continuous-play">The C sets in continuous play</h2>
+<p>Simulated, three runs averaged:</p>
+<ul>
+<li><strong>Gap:</strong> time spent more than 20 dB below one full chord.</li>
+<li><strong>Clash:</strong> Eb4 and E4 both above 30% amplitude.</li>
+<li><strong>Bass C2:Db1:</strong> energy ratio of the two sub-tones.</li>
+<li><strong>Repetition peak:</strong> the strongest self-similarity of the level envelope at lags from 3 to 90 s.</li>
+</ul>
+<table>
+<thead>
+<tr><th>Set</th><th>Gap %</th><th>Mean voices</th><th>Level spread dB</th><th>Clash %</th><th>Clash episode s (mean / 90th pct.)</th><th>Release episode s</th><th>Bass C2:Db1</th><th>Repetition peak</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>4.4</td><td>1.6</td><td>5.5</td><td>25</td><td>---</td><td>---</td><td>Db1 only</td><td>0.90 at 5.3 s</td></tr>
+<tr><td>2</td><td>8.2</td><td>1.5</td><td>6.0</td><td>21</td><td>---</td><td>---</td><td>Db1 only</td><td>0.76 at 6.3 s</td></tr>
+<tr><td>5</td><td>6.7</td><td>1.6</td><td>7.0</td><td>13</td><td>0.92 / 1.70</td><td>2.63</td><td>C2 only</td><td>0.93 at 5.3 s</td></tr>
+<tr><td>12</td><td>0.4</td><td>3.1</td><td>3.2</td><td>60</td><td>---</td><td>---</td><td>Db1 only</td><td>0.43</td></tr>
+<tr><td>125</td><td>0.1</td><td>4.7</td><td>3.0</td><td>67</td><td>1.50 / 2.68</td><td>0.74</td><td>0.44</td><td>0.44</td></tr>
+<tr><td>1255</td><td>0.07</td><td>6.2</td><td>3.0</td><td>72</td><td>1.63 / 3.14</td><td>0.61</td><td>0.87</td><td>0.49</td></tr>
+<tr><td>12555</td><td>0.04</td><td>7.8</td><td>3.0</td><td>77</td><td>1.71 / 3.57</td><td>0.51</td><td>1.29</td><td>0.51</td></tr>
+</tbody>
+</table>
+<p>Down the series:</p>
+<ul>
+<li><strong>A single timbre is periodic and leaves audible gaps.</strong> Its repetition peak sits at its own period.</li>
+<li><strong>From 12 onward the gaps close</strong> and the level holds within about 3 dB.</li>
+<li><strong>Each added voice</strong> lengthens the clash time and its episodes and strengthens the pulse, while the calm stretches between clashes shorten.</li>
+<li><strong>The bass shifts steadily,</strong> from Db1 alone (12) through Db-leaning (125) to C-leaning (12555), following how many voices carry each first chord.</li>
+</ul>
+<p><strong>1255</strong> has four voices on A1 (Db bass), 1a 1b 2a 2b, and four on A5 (C bass), 5a 5b 5a 5b:</p>
+<ul>
+<li><strong>Bass:</strong> C2 and Db1 carry nearly equal energy (0.87), so the question of which bass comes home stays open.</li>
+<li><strong>Pulse:</strong> 1a and both 5a lock together, and the five drifting voices (1b, 2a, 2b, both 5b) outnumber them, so the 5.14 s pulse is felt without taking over.</li>
+<li><strong>Clash and release:</strong> about 1.6 s of Eb/E rub alternates with about 0.6 s of calm, roughly 2.7:1.</li>
+<li><strong>Chorus:</strong> the doubled 5a and 5b pairs lay two independent swirls over the A5 tones.</li>
+</ul>
+<h2 id="the-restated-chorus">The restated chorus</h2>
+<p>A lacktone voice is not a single note. It is a small program that plays two four-tone chords in turn, each with its own length, fades and gain, then rests. In the source each chord is one line, a <code>play ... synth</code> call naming four sine tones. A set is a list of such voices, and the reference chorus is eight of them: timbres 1, 2 and 5, with 5 doubled. Restating the chorus means making new voices that play changed chords, because a tone exists only inside the voice that sounds it.</p>
+<p><strong>In another key</strong> the restatement is a plain transposition. Every tone of every voice moves by the same number of semitones, so every interval, the pedal, the swapped bass, the clash semitone and every timing relation come along unchanged. What register changes is the speed of the clash and the depth of the bass:</p>
+<table>
+<thead>
+<tr><th>Set (alias)</th><th>Pedal Hz</th><th>A1 sub Hz</th><th>A5 root Hz</th><th>Chord B</th><th>Clash beat Hz</th><th>Clash, share of critical band</th></tr>
+</thead>
+<tbody>
+<tr><td>Gb4 restated (lack29)</td><td>370.0</td><td>49.00</td><td>92.50</td><td>Ebm7</td><td>26.2</td><td>0.23</td></tr>
+<tr><td>Eb4 restated (lack28)</td><td>311.1</td><td>41.20</td><td>77.78</td><td>Cm7</td><td>22.0</td><td>0.20</td></tr>
+<tr><td>D4 restated (lack27)</td><td>293.7</td><td>38.89</td><td>73.42</td><td>Bm7</td><td>20.8</td><td>0.19</td></tr>
+<tr><td>Db4 restated (lack26)</td><td>277.2</td><td>36.71</td><td>69.30</td><td>Bbm7</td><td>19.6</td><td>0.18</td></tr>
+<tr><td>B3 restated (lack24)</td><td>246.9</td><td>32.70</td><td>61.74</td><td>G#m7</td><td>17.5</td><td>0.16</td></tr>
+<tr><td>Bb3 restated (lack23)</td><td>233.1</td><td>30.87</td><td>58.27</td><td>Gm7</td><td>16.5</td><td>0.16</td></tr>
+</tbody>
+</table>
+<p>Across these keys the clash beats at 16 to 26 Hz. That is the seam where slow wavering gives way to grain: Fastl and Zwicker place the fluctuation maximum near 4 Hz and the onset of roughness at about 15 Hz, with roughness strongest near 70 Hz<a href="#fn-4" role="doc-noteref"><span>[^</span>4<span>]</span></a>. The lower keys lean toward a quick flutter; Gb4, the highest, leans furthest into grain.</p>
+<p><strong>In C</strong> (<code>lackreref_c4</code>, alias lack25) a transposition would change nothing, so the restatement moves one tone instead. Voices 3, 4 and 6 are copies of 1, 2 and 5, a and b variants alike, in which the top tone of chord B, G4 at 392 Hz, drops two octaves to G2 at 98 Hz. The same pitch class leaves the treble and becomes the bass. Every other tone, every timing value, the gains and the rolled rests are exactly those of the source voice. Chord B becomes Am7 over G, and the bass under it is G, the fifth below the pedal. The floor sets, by contrast, put the root A2 there. So C now has three distinct sets: the chorus with no bass under chord B, the restatement with G, and the floor with A.</p>
+<p>The restatement needs voices of its own because no existing voice plays the changed chord, and the tones of one voice cannot be swapped into another at play time. Rebuilding it from voices 1, 2 and 5 would only reproduce the reference chorus. Keeping 3, 4 and 6 as literal copies with the one tone moved preserves the rule every voice follows: each line can be tuned by ear on its own. None of the three duplicates a voice of the chorus; they differ from 1, 2 and 5 only by that tone.</p>
+<h2 id="floor-bass-under-every-chord">Floor: bass under every chord</h2>
+<p>The floor sets replace chord B's top tone with its root an octave down. The first chords are unchanged. In C, B becomes A2, A3, C4, E4.</p>
+<p><strong>Harmony.</strong> B becomes a minor triad over its own root and gives up its C6 double reading. The bass now moves within every phrase, from Db or C under the first chord to A under the second (flat two or one, then six). The new A2 at 110.0 Hz lands 6 cents from the combination tone B already makes (E4 minus A3 = 109.6 Hz), so it reinforces a pitch the chord already implies rather than adding a new one.</p>
+<p><strong>Bass presence (simulated, floor 1255 in C):</strong></p>
+<table>
+<thead>
+<tr><th></th><th>Db1 share</th><th>C2 share</th><th>A2 share</th><th>Time with a bass tone above 30%</th></tr>
+</thead>
+<tbody>
+<tr><td>1255</td><td>0.54</td><td>0.46</td><td>---</td><td>90%</td></tr>
+<tr><td>floor 1255</td><td>0.30</td><td>0.25</td><td>0.45</td><td>99%</td></tr>
+</tbody>
+</table>
+<p>The bass almost never drops out, and its energy splits about evenly across three notes. The Db/C pair keeps the same balance it has in 1255, about 1.2:1.</p>
+<p><strong>Grain.</strong> Dropping the top tone takes out chord B's top pair (E4/G4 in C), and its roughness index falls from 0.34 to 0.25. The second chord turns smoother and darker, and the Eb/E rub and the moving bass come forward against it.</p>
+<p><strong>What to listen for.</strong> Every phrase now ends on a bass entry, so the b voices' rolled rests arrive as irregular footfalls in the low end. The bass shared by every voice's second chord (A2 in C) is summed from up to eight voices with scrambled phase, so it swells and dips. The room's own resonances shape every low tone as well. Together these make a floor set feel more alive than the same timing an octave up.</p>
+<h2 id="deep-and-low-from-grain-to-throb">Deep and low: from grain to throb</h2>
+<p>The deep sets are the floor sets an octave down. The lowest deep sets (deep G2, E2, B1, A1 and F1) continue the same build to pedals from 98 Hz down to 44 Hz. Every interval inside the chords holds; what changes is how those intervals behave this far down.</p>
+<p><strong>The clash slows to a pulse.</strong> It halves with each octave: 13.9 Hz at deep G3, 8.2 Hz at deep Bb2 long, 3.9 Hz at deep A1, 3.1 Hz at deep F1. By deep G3 it has crossed below the onset of roughness. From deep B1 down (4.4 Hz and lower) it sits at the fluctuation maximum<a href="#fn-4" role="doc-noteref"><span>[^</span>4<span>]</span></a>. The Eb/E rub of the upper keys becomes a slow, regular throb, like a swell running under a moored hull.</p>
+<p><strong>The chords thicken.</strong> The ear's critical band stops narrowing below about 500 Hz<a href="#fn-3" role="doc-noteref"><span>[^</span>3<span>]</span></a>, so intervals that sound open in the treble crowd into a single band in the bass. The pure-tone roughness index climbs as the register drops:</p>
+<table>
+<thead>
+<tr><th>Register</th><th>A1</th><th>A5</th><th>Floor B</th></tr>
+</thead>
+<tbody>
+<tr><td>floor Eb4</td><td>0.11</td><td>0.13</td><td>0.20</td></tr>
+<tr><td>floor C4</td><td>0.13</td><td>0.17</td><td>0.25</td></tr>
+<tr><td>deep G3</td><td>0.18</td><td>0.26</td><td>0.35</td></tr>
+<tr><td>deep C3</td><td>0.27</td><td>0.42</td><td>0.54</td></tr>
+<tr><td>deep Bb2 long</td><td>0.30</td><td>0.47</td><td>0.60</td></tr>
+<tr><td>deep G2</td><td>0.34</td><td>0.56</td><td>0.69</td></tr>
+<tr><td>deep A1</td><td>0.46</td><td>0.84</td><td>0.92</td></tr>
+</tbody>
+</table>
+<p>The index measures how tightly the tones pack, not how harsh they sound. At these slow rates the packing is heard as beating and weight rather than as treble grain.</p>
+<p><strong>Sub-bass becomes something felt.</strong> The A1 sub falls from 41 Hz (floor Eb4) to 15 Hz (deep Bb2 long), 7.3 Hz (deep A1) and 5.8 Hz (deep F1). The A5 root falls from 78 Hz to 29 Hz, 13.8 Hz and 10.9 Hz. ISO 226 maps equal loudness only from 20 Hz upward<a href="#fn-5" role="doc-noteref"><span>[^</span>5<span>]</span></a>. Below that, the tones are taken in through capable transducers and the room more than through the ear, in the territory of the 32-foot organ stop, whose low C sits at about 16 Hz. In the low sets, the Db/C trade between the two first-chord basses moves into this felt range.</p>
+<h2 id="extension-time-for-the-room">Extension: time for the room</h2>
+<p>Every floor and deep voice multiplies all its time values (fade-in, chord length, fade-out, fixed rest, rolled rest) by one factor x:</p>
+<ul>
+<li><strong>floor:</strong> x = 1 + 1.15 * f(Bb2) / f(pedal)</li>
+<li><strong>deep and low:</strong> x = 1 + 1.21 * f(Bb2) / f(pedal)</li>
+</ul>
+<p>f(Bb2) is 116.5 Hz, the pedal of deep Bb2 long, where the deep factor reaches x2.21. Each voice's timeout guard scales with it (4.7 * x).</p>
+<p><strong>Each set keeps its own proportions.</strong> Because a set scales as a whole, everything inside it holds: the 1a/5a lockstep, the near 5:4 walk of timbre 2, the lopsided rolled rests and the fade shapes. Only the clock changes, so the clash and release, the chorus and the pulse all unfold more slowly in the lower sets.</p>
+<p><strong>Cycles per chord.</strong> Without extension, a 2.3 s chord would hold 716 pedal cycles at floor Eb4 and 100 at deep F1, a spread of 7.1:1. With extension the counts are 1024 and 425, a spread of 2.4:1. Low chords get more time in proportion to their slower swing, so a long, slow-fading low tone can bloom into the room and ring down before the next chord arrives. The rule narrows the spread without closing it: lower sets still hold fewer cycles per chord, which keeps them sounding slow and heavy.</p>
+<p><strong>The phrase lengthens.</strong> The equivalent of 1a's 5.14 s cycle runs from 7.4 s at floor Eb4 through 11.4 s at deep Bb2 long to 18.3 s at deep A1 and 21.7 s at deep F1. At the bottom, one full A-B phrase with its rest takes over 20 s.</p>
+<h2 id="gain-offsets-level-matched-to-the-ear">Gain offsets: level matched to the ear</h2>
+<p>The bass sets keep -55 as the starting gain and add a fixed offset to whatever gain is given (<code>@offset</code> in the wrappers). Two slopes set the offsets:</p>
+<ul>
+<li><strong>Floor Eb down to deep Bb2 long:</strong> 0.5 dB per semitone the pedal falls, 6 dB per octave. The deep sets are calibrated so deep Bb2 long sits at +12.5.</li>
+<li><strong>Below deep Bb2 long:</strong> a steeper 9.5/13 dB per semitone, about 8.8 dB per octave. That sets deep A1 at +22 and deep F1 at +24.92.</li>
+</ul>
+<p>Given -50 instead of -55, every set plays 5 dB louder, so the balance across the family holds at any listening level.</p>
+<p><strong>Why the low end needs more.</strong> Equal-loudness contours chart the sound pressure at which pure tones of different frequencies are heard as equally loud<a href="#fn-5" role="doc-noteref"><span>[^</span>5<span>]</span></a>. At the quiet levels these voices play at, the lower frequencies need considerably more pressure to be heard as equally loud. The graded offsets are an ear-tuned allowance for that, and the steeper second slope reflects how quickly sensitivity falls away in the lowest octaves. Played one after another, the lower sets come in at a matching level instead of receding behind the upper ones.</p>
+<h2 id="the-family-at-a-glance">The family at a glance</h2>
+<table>
+<thead>
+<tr><th>Set (alias)</th><th>Pedal</th><th>A1 sub Hz</th><th>A5 root Hz</th><th>B bass Hz</th><th>Clash beat Hz</th><th>Extension</th><th>A chord (s)</th><th>Pedal cycles</th><th>Sub cycles</th><th>Cycle (s)</th><th>Offset</th><th>At -55</th></tr>
+</thead>
+<tbody>
+<tr><td>floor Eb4 (lack22)</td><td>Eb4 311</td><td>41.2</td><td>77.8</td><td>130.8</td><td>22.0</td><td>x1.431</td><td>3.29</td><td>1024</td><td>136</td><td>7.4</td><td>+1.5</td><td>-53.5</td></tr>
+<tr><td>floor D4 (lack21)</td><td>D4 294</td><td>38.9</td><td>73.4</td><td>123.5</td><td>20.8</td><td>x1.456</td><td>3.35</td><td>983</td><td>130</td><td>7.5</td><td>+2</td><td>-53</td></tr>
+<tr><td>floor Db4 (lack20)</td><td>Db4 277</td><td>36.7</td><td>69.3</td><td>116.5</td><td>19.6</td><td>x1.484</td><td>3.41</td><td>946</td><td>125</td><td>7.6</td><td>+2.5</td><td>-52.5</td></tr>
+<tr><td>floor C4 (lack19)</td><td>C4 262</td><td>34.6</td><td>65.4</td><td>110.0</td><td>18.5</td><td>x1.512</td><td>3.48</td><td>910</td><td>120</td><td>7.8</td><td>+3</td><td>-52</td></tr>
+<tr><td>floor B3 (lack18)</td><td>B3 247</td><td>32.7</td><td>61.7</td><td>103.8</td><td>17.5</td><td>x1.543</td><td>3.55</td><td>876</td><td>116</td><td>7.9</td><td>+3.5</td><td>-51.5</td></tr>
+<tr><td>floor Bb3 (lack17)</td><td>Bb3 233</td><td>30.9</td><td>58.3</td><td>98.0</td><td>16.5</td><td>x1.575</td><td>3.62</td><td>844</td><td>112</td><td>8.1</td><td>+4</td><td>-51</td></tr>
+<tr><td>floor A3 (lack16)</td><td>A3 220</td><td>29.1</td><td>55.0</td><td>92.5</td><td>15.6</td><td>x1.609</td><td>3.70</td><td>814</td><td>108</td><td>8.3</td><td>+4.5</td><td>-50.5</td></tr>
+<tr><td>floor Ab3 (lack15)</td><td>Ab3 208</td><td>27.5</td><td>51.9</td><td>87.3</td><td>14.7</td><td>x1.645</td><td>3.78</td><td>786</td><td>104</td><td>8.5</td><td>+5</td><td>-50</td></tr>
+<tr><td>deep G3 (lack14)</td><td>G3 196</td><td>26.0</td><td>49.0</td><td>82.4</td><td>13.9</td><td>x1.719</td><td>3.95</td><td>775</td><td>103</td><td>8.8</td><td>+8</td><td>-47</td></tr>
+<tr><td>deep Gb3 (lack13)</td><td>Gb3 185</td><td>24.5</td><td>46.2</td><td>77.8</td><td>13.1</td><td>x1.762</td><td>4.05</td><td>750</td><td>99</td><td>9.1</td><td>+8.5</td><td>-46.5</td></tr>
+<tr><td>deep F3 (lack12)</td><td>F3 175</td><td>23.1</td><td>43.7</td><td>73.4</td><td>12.3</td><td>x1.808</td><td>4.16</td><td>726</td><td>96</td><td>9.3</td><td>+9</td><td>-46</td></tr>
+<tr><td>deep E3 (lack11)</td><td>E3 165</td><td>21.8</td><td>41.2</td><td>69.3</td><td>11.7</td><td>x1.856</td><td>4.27</td><td>704</td><td>93</td><td>9.5</td><td>+9.5</td><td>-45.5</td></tr>
+<tr><td>deep Eb3 (lack10)</td><td>Eb3 156</td><td>20.6</td><td>38.9</td><td>65.4</td><td>11.0</td><td>x1.906</td><td>4.38</td><td>682</td><td>90</td><td>9.8</td><td>+10</td><td>-45</td></tr>
+<tr><td>deep Db3 (lack09)</td><td>Db3 139</td><td>18.4</td><td>34.6</td><td>58.3</td><td>9.8</td><td>x2.017</td><td>4.64</td><td>643</td><td>85</td><td>10.4</td><td>+11</td><td>-44</td></tr>
+<tr><td>deep C3 (lack08)</td><td>C3 131</td><td>17.3</td><td>32.7</td><td>55.0</td><td>9.3</td><td>x2.078</td><td>4.78</td><td>625</td><td>83</td><td>10.7</td><td>+11.5</td><td>-43.5</td></tr>
+<tr><td>deep Bb2 long (lack07)</td><td>Bb2 117</td><td>15.4</td><td>29.1</td><td>49.0</td><td>8.2</td><td>x2.21</td><td>5.08</td><td>592</td><td>78</td><td>11.4</td><td>+12.5</td><td>-42.5</td></tr>
+<tr><td>deep A2 (lack06)</td><td>A2 110</td><td>14.6</td><td>27.5</td><td>46.2</td><td>7.8</td><td>x2.282</td><td>5.25</td><td>577</td><td>76</td><td>11.7</td><td>+13.23</td><td>-41.77</td></tr>
+<tr><td>deep G2 (lack05)</td><td>G2 98</td><td>13.0</td><td>24.5</td><td>41.2</td><td>6.9</td><td>x2.439</td><td>5.61</td><td>550</td><td>73</td><td>12.5</td><td>+14.69</td><td>-40.31</td></tr>
+<tr><td>deep E2 (lack04)</td><td>E2 82</td><td>10.9</td><td>20.6</td><td>34.6</td><td>5.8</td><td>x2.711</td><td>6.24</td><td>514</td><td>68</td><td>13.9</td><td>+16.88</td><td>-38.12</td></tr>
+<tr><td>deep B1 (lack03)</td><td>B1 62</td><td>8.2</td><td>15.4</td><td>26.0</td><td>4.4</td><td>x3.284</td><td>7.55</td><td>466</td><td>62</td><td>16.9</td><td>+20.54</td><td>-34.46</td></tr>
+<tr><td>deep A1 (lack02)</td><td>A1 55</td><td>7.3</td><td>13.8</td><td>23.1</td><td>3.9</td><td>x3.564</td><td>8.20</td><td>451</td><td>60</td><td>18.3</td><td>+22</td><td>-33</td></tr>
+<tr><td>deep F1 (lack01)</td><td>F1 44</td><td>5.8</td><td>10.9</td><td>18.4</td><td>3.1</td><td>x4.23</td><td>9.73</td><td>425</td><td>56</td><td>21.7</td><td>+24.92</td><td>-30.08</td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>A chord:</strong> timbre 1's first-chord length after extension.</li>
+<li><strong>Pedal cycles and Sub cycles:</strong> oscillations of the pedal and of the A1 sub within that chord.</li>
+<li><strong>Cycle:</strong> the extended equivalent of 1a's 5.14 s period.</li>
+</ul>
+<h2 id="listening-notes-and-limits">Listening notes and limits</h2>
+<ul>
+<li><strong>Start-up lag.</strong> The model assumes a median of 35 ms. A slower machine lengthens every period by the same amount for every voice, which keeps the 1a/5a lockstep and deepens the chorus.</li>
+<li><strong>Pure tones.</strong> Every roughness figure assumes clean sines. Transducer distortion adds faint harmonics, which matter most in the low sets, where a second harmonic can land near another voice's bass and add a slow beat of its own.</li>
+<li><strong>The room.</strong> Below about 100 Hz, the room's resonances shape level and decay as much as the parameters do. The model includes no room; the listening position and the room complete the sound.</li>
+<li><strong>The ear.</strong> The roughness index, fluctuation rates and equal-loudness references describe tendencies. Each set's settings were arrived at by ear, and the listening position is the final reference.</li>
+</ul>
+<h2 id="one-phrase-many-speeds">One phrase, many speeds</h2>
+<p>The pedal holds, the third lifts, and the two basses trade beneath it, in every set from floor Eb4 to deep F1. Descent changes how each element arrives. Near the top the Eb/E rub sits at the seam between flutter and grain. Lower, it slows to a beat, and at the bottom it rolls past at a few cycles a second, in the band where the ear tracks fluctuation most closely. The Db/C trade, a choice of bass in C, sinks below hearing and is felt through the floor. The extension gives each register time in proportion to its slower swing, and the offsets give it level in proportion to the ear's need, so the phrase arrives slower and fuller in every register while remaining recognizably the same phrase. Started with one command and left to run, it does what it was made for: it gives a noisy room a center, and something worth hearing in it.</p>
+<section id="footnotes" role="doc-endnotes">
+<hr />
+<ol>
+<li id="fn-1" role="doc-endnote"><span>[^1]: </span><p>Plomp, R., &amp; Levelt, W. J. M. (1965). Tonal consonance and critical bandwidth. <em>Journal of the Acoustical Society of America</em>, 38(4), 548-560. <a href="https://doi.org/10.1121/1.1909741">doi:10.1121/1.1909741</a>. Pure-tone pairs heard as harshest near one quarter of a critical bandwidth; smooth beyond a full band.</p></li>
+<li id="fn-2" role="doc-endnote"><span>[^2]: </span><p>Sethares, W. A. (1993). Local consonance and the relationship between timbre and scale. <em>Journal of the Acoustical Society of America</em>, 94(3), 1218-1228. <a href="https://sethares.engr.wisc.edu/papers/consance.html">Abstract and paper</a>. Source of the parameterized dissonance curve used for the roughness index.</p></li>
+<li id="fn-3" role="doc-endnote"><span>[^3]: </span><p>Zwicker, E., &amp; Terhardt, E. (1980). Analytical expressions for critical-band rate and critical bandwidth as a function of frequency. <em>Journal of the Acoustical Society of America</em>, 68, 1523-1525. <a href="https://fastl.userweb.mwn.de/ter/ab/047.html">Abstract</a>. Critical-bandwidth formula used for the band ratios; the bandwidth levels off near 100 Hz below about 500 Hz.</p></li>
+<li id="fn-4" role="doc-endnote"><span>[^4]: </span><p>Fastl, H., &amp; Zwicker, E. (2007). Roughness. In <em>Psychoacoustics: Facts and Models</em>, 3rd ed. Springer. <a href="https://rd.springer.com/chapter/10.1007/978-3-540-68888-4_11">Chapter</a>. Fluctuation peaks near 4 Hz modulation; roughness rises from about 15 Hz and peaks near 70 Hz.</p></li>
+<li id="fn-5" role="doc-endnote"><span>[^5]: </span><p>ISO 226:2023, <em>Acoustics --- Normal equal-loudness-level contours</em>. International Organization for Standardization. <a href="https://www.iso.org/standard/83117.html">Standard page</a>. Pure-tone equal-loudness contours, tabulated for one-third-octave frequencies from 20 Hz to 12 500 Hz.</p></li>
+</ol>
+</section>
+</body>
+</html>

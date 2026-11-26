@@ -1,0 +1,361 @@
+.\" lacktone.1 --- manual for lacktone, sine-tone drones for a noisy room
+.\" roffsub conventions: man macros, tbl tables without vertical rules, ASCII source
+.TH LACKTONE 1 2026-11-26 "lacktone" "User Commands"
+.SH NAME
+lacktone, lacks, lackstop \- sine-tone drones for a noisy room
+.SH SYNOPSIS
+.B lacks
+.RB [ \-h " | " \-\-help ]
+.br
+.B lacks
+.RB [ \-f ]
+.RI [ \-gain_db ]
+.RI [ @offset_db ]
+.I voice ...
+.br
+.I set
+.RB [ \-f ]
+.RI [ \-gain_db ]
+.br
+.B lackstop
+.RB [ now ]
+.br
+.B lacks.sh
+.RI [ name ]
+.RI [ argument ...]
+.SH DESCRIPTION
+.B lacktone
+is a sine-tone synthesizer that lives in a shell.
+A handful of small looping programs each sound soft chords of pure sine tones,
+and as their chords overlap they form a slow, breathing drone that never quite
+comes round the same way twice.
+It was made to sit beneath a noisy room and give it a centre;
+left running, it becomes a quiet, non-intrusive sonic atmosphere for anyone who
+enjoys sonic landscapes.
+.PP
+Every set plays one phrase.
+A pedal tone holds.
+A minor third lifts to a major one.
+Two bass notes a half-step apart trade places underneath, one restless, one at home.
+Eight voices start that phrase a little early or a little late,
+so the chords bloom, rub, clear and gather again.
+The family carries the phrase through seven keys and down three registers,
+to a pedal at 44 Hz and sub-bass you feel through the floor.
+.PP
+Source the function file, then call
+.B lacks
+for the reference chorus, a named set or its alias, or
+.B lacks
+with voices of your own choosing:
+.PP
+.RS 4
+.nf
+\&. lacktone.fn.bash
+lacks                  # the reference chorus, quiet (defaults)
+lack07 \-50             # deep Bb2 long, a little louder
+lacks \-55 1a 1b 5a 5b   # build your own
+.fi
+.RE
+.SH OPTIONS
+.TP
+.B \-h
+Quick reference: usage, then every named set with its alias, voices,
+time factor and gain offset, straight from the function file.
+.TP
+.B \-\-help
+This manual.
+.TP
+.B \-f
+Force: admit an effective gain of \-25 dB or louder, which is refused without it.
+Give it first, before the gain:
+.B lacks \-f \-24
+or
+.BR "lack07 \-f \-36" .
+.TP
+.I \-gain_db
+Gain in dB below digital full scale.
+It must be negative; the default is \-55.
+Read
+.B GAIN
+before turning it up.
+.TP
+.I @offset_db
+Added to the gain.
+The bass sets carry their own; give one by hand to try a voice mix at a bass set's level.
+.TP
+.I voice
+A voice by index and variant, such as
+.B 1a
+or
+.BR 43b .
+Variant
+.B a
+is mono with a fixed rest; variant
+.B b
+is stereo and rolls its rest on every pass.
+.TP
+.B now
+For
+.BR lackstop :
+cut at once instead of letting the chords finish.
+.SH GAIN
+Turn it up gently.
+The gain is a logarithmic scale counted down from digital full scale, so the safe
+end is the very negative one.
+Every 6 dB up doubles the signal, and a set sums many sine tones whose peaks can
+line up.
+On a typical chain \-20 already plays at about 80% of what the amplifier and speakers
+can deliver.
+Settings that look modest, \-15 or \-10, can drive the chain into clipping and
+damage speakers and amplifiers, subwoofers first.
+Start at the default and climb in steps of 2 or 3 dB.
+.PP
+The bass sets add their offset to whatever gain is given, so judge them by the sum.
+.B lackdeep_f1
+at the default plays at \-55 + 24.92 = \-30.08;
+given \-40 it plays at \-15.08.
+.B lacks
+refuses an effective gain of 0 dB or more outright,
+and of \-25 dB or louder unless
+.B \-f
+(force) is given.
+The ceiling counts the offset:
+.B lackdeep_f1
+given \-45 plays at \-20.08 and needs
+.BR \-f ;
+.B lackdeep_bb2
+needs it from \-37.5 up.
+.SH STOPPING
+.TP
+.B ctrl-c
+Every voice finishes the chord it is on and fades out on its own.
+The drone ends the way it breathes.
+.TP
+.B ctrl-c ctrl-c
+Cut immediately.
+.TP
+.B lackstop \fR[\fPnow\fR]\fP
+The same two stops from another shell.
+.PP
+If the supervisor vanishes by any route, its voices notice within a chord and wind down.
+.SH SETS
+Pedal is the tone that never leaves; time is how much every duration is stretched
+so low tones have room to bloom; offset is added to the gain given.
+.PP
+.TS
+l l r r r.
+alias	set	pedal Hz	time	offset
+_
+lacks	lack_refchorus_c4	261.6	x1	0
+lack01	lackdeep_f1	43.7	x4.23	24.92
+lack02	lackdeep_a1	55.0	x3.564	22
+lack03	lackdeep_b1	61.7	x3.284	20.54
+lack04	lackdeep_e2	82.4	x2.711	16.88
+lack05	lackdeep_g2	98.0	x2.439	14.69
+lack06	lackdeep_a2	110.0	x2.282	13.23
+lack07	lackdeep_bb2	116.5	x2.21	12.5
+lack08	lackdeep_c3	130.8	x2.078	11.5
+lack09	lackdeep_db3	138.6	x2.017	11
+lack10	lackdeep_eb3	155.6	x1.906	10
+lack11	lackdeep_e3	164.8	x1.856	9.5
+lack12	lackdeep_f3	174.6	x1.808	9
+lack13	lackdeep_gb3	185.0	x1.762	8.5
+lack14	lackdeep_g3	196.0	x1.719	8
+lack15	lackfloor_ab3	207.7	x1.645	5
+lack16	lackfloor_a3	220.0	x1.609	4.5
+lack17	lackfloor_bb3	233.1	x1.575	4
+lack18	lackfloor_b3	246.9	x1.543	3.5
+lack19	lackfloor_c4	261.6	x1.512	3
+lack20	lackfloor_db4	277.2	x1.484	2.5
+lack21	lackfloor_d4	293.7	x1.456	2
+lack22	lackfloor_eb4	311.1	x1.431	1.5
+lack23	lackreref_bb3	233.1	x1	0
+lack24	lackreref_b3	246.9	x1	0
+lack25	lackreref_c4	261.6	x1	0
+lack26	lackreref_db4	277.2	x1	0
+lack27	lackreref_d4	293.7	x1	0
+lack28	lackreref_eb4	311.1	x1	0
+lack29	lackreref_gb4	370.0	x1	0
+.TE
+.TP
+.B refchorus
+The reference chorus in C: four voices on a Db bass, four on a C bass,
+the two in near-perfect balance.
+The sound everything else is measured against.
+.TP
+.B reref
+The reference chorus restated.
+A voice is a small program playing two four-tone chords in turn,
+and a tone exists only inside the voice that sounds it,
+so a restatement is a new set of voices.
+In another key every tone of every voice moves by the same interval;
+the phrase, its timing and its balance come along unchanged,
+and only the clash speed and the bass depth follow the register.
+In C, where transposition would change nothing,
+voices 3, 4 and 6 are copies of 1, 2 and 5 with one tone moved:
+the top of the second chord, G4, drops two octaves to G2,
+putting the fifth below the pedal under Am7.
+The floor sets put the root A2 there instead,
+so C has three distinct sets: no bass, G2, and A2.
+No voice of the three duplicates a voice of the chorus,
+and none could be assembled from the existing voices at play time.
+.TP
+.B floor
+The chorus with a bass line under every second chord, the root an octave down.
+Something is always holding up the low end.
+.TP
+.B deep
+The floor an octave lower, slower and louder in step with its depth.
+.B long
+marks Bb2, the set every deep timing and level is calibrated from.
+.SH THE PHRASE
+Every tone is a pure sine, so what you hear is exactly what the voices play
+together, plus the room.
+In C the three chords are:
+.TP
+.B A1
+Db1, Db3 +30 cents, C4, Eb4.
+The same voicing over a Db sub-bass: a suspended twin that wants to settle.
+.TP
+.B A5
+C2, Db3 +30 cents, C4, Eb4.
+A C-minor shape, Phrygian in colour, anchored two octaves under the pedal.
+.TP
+.B B
+A3, C4, E4, G4.
+Am7, which is also C6: the only chord with a major third over C.
+.PP
+Inside each voice, A gives way to B and the Eb rises to E, shadow into light.
+Across voices the bass trades Db for C.
+When one voice's Eb meets another's E they rub, 18.5 Hz apart in C,
+and that rub belongs to the ensemble, never to any single voice.
+.SH HOW IT MOVES
+A voice plays chord A, chord B, then rests.
+Voices 1a and 5a march in lockstep every 5.14 s and set a gentle pulse;
+timbre 2 walks a little slower and comes back round about every 26 s;
+the b voices roll their rests, trailing their twins for a while, then jumping.
+.PP
+Every chord starts its sines from zero phase, so two voices on the same tone
+land a few milliseconds apart and colour each other differently every pass.
+The pedal, summed from up to eight voices, never settles at one level.
+That swirl is the chorus at the heart of the sound.
+.SH REGISTERS
+Moving down changes how the rub arrives.
+In the restated keys it beats at 16 to 26 Hz, the seam between flutter and grain.
+In the deep sets it slows to a beat, and at the bottom it rolls past at 3 to 4 Hz,
+where the ear follows fluctuation most closely.
+The sub-bass falls from 41 Hz to below 6 Hz: below 20 Hz it is felt through capable
+transducers and the room rather than heard, in the territory of a 32-foot organ stop.
+.SH TIME AND LEVEL
+Low tones swing slowly and need longer to fill a room, so every floor and deep
+voice stretches all its durations by
+.PP
+.RS 4
+x = 1 + c * 2^((\-23 \- p) / 12)
+.RE
+.PP
+where p is the pedal in semitones from A4 (C4 is \-9), c is 1.15 for floor and
+1.21 for deep, anchored by ear at deep Bb2 long, x2.21.
+Each set keeps its own proportions; only its clock slows.
+.PP
+Levels rise as the pitch falls, because the ear needs more pressure to hear low
+tones as loud.
+The offsets are 0.5 dB per semitone from floor Eb4 down to deep Bb2 long (+12.5,
+anchored by ear), then 9.5/13 dB per semitone below it, anchored at deep A1 (+22).
+.SH FIRST LISTEN
+Let each run for several minutes; a set shows its character only as its voices drift.
+.TP
+.B lacks
+The phrase at its home pitch.
+.TP
+.B lack19
+The same with a bass under every chord.
+.TP
+.B lack07
+An octave and a step down, slower and fuller.
+.TP
+.B lack02
+For systems that reach well below 30 Hz.
+.SH FILES
+.TP
+.I lacktone.fn.bash
+The instrument: every voice, the supervisor, the sets and their aliases.
+Installed as
+.IR PREFIX /share/lacktone/lacktone.fn.bash ;
+source it from a shell profile, or leave it unloaded and use
+.BR lacks.sh .
+.TP
+.I lacks.sh
+Runs the functions without loading them into the interactive shell.
+It sources
+.I lacktone.fn.bash
+from beside itself or from
+.IR ../share/lacktone/ ,
+then runs the function named by its first argument when that is a lacktone
+name (lacks, lackstop, a set or an alias), or
+.B lacks
+with every argument otherwise:
+.B lacks.sh lack07 \-50
+or
+.BR "lacks.sh \-55 1a 2b" .
+Installed as
+.IR PREFIX /sub/lacks.sh .
+.TP
+.IR PREFIX /share/lacktone/
+Also holds README.md and lacktone-acoustic-analysis.md, the acoustic account
+of every set, with their pages, index.html and
+lacktone-acoustic-analysis.md.html, when the install found
+.B markdown.sh
+on
+.BR PATH .
+.TP
+.I ~/Downloads/tmp/lacktone
+The log (or
+.IR ~/tmp/lacktone ),
+a line per run:
+.IR hex-seconds _ YYYYMMDD
+.I set
+then one
+.IB gain db\-t time \- voice
+entry per phrase played.
+Trimmed past 1 MiB.
+.TP
+.I ~/Downloads/tmp/lacktone.pid
+The running supervisor, read by
+.BR lackstop .
+.SH REQUIREMENTS
+bash, with
+.B play
+from sox,
+.BR dc ,
+.B awk
+and
+.BR ps .
+A
+.B timeout
+or
+.B gtimeout
+is optional; with one, every chord is guarded against a hung
+.BR play .
+.SH SEE ALSO
+.BR sox (1),
+.BR play (1)
+.PP
+.I lacktone voices: acoustic analysis
+covers the sound in depth.
+.SH REFERENCES
+.IP \(bu 2
+Plomp and Levelt (1965), Tonal consonance and critical bandwidth,
+J. Acoust. Soc. Am. 38, 548\-560, doi:10.1121/1.1909741.
+.IP \(bu 2
+Sethares (1993), Local consonance and the relationship between timbre and scale,
+J. Acoust. Soc. Am. 94, 1218\-1228.
+.IP \(bu 2
+Zwicker and Terhardt (1980), Analytical expressions for critical-band rate and
+critical bandwidth as a function of frequency, J. Acoust. Soc. Am. 68, 1523\-1525.
+.IP \(bu 2
+Fastl and Zwicker (2007), Roughness, in Psychoacoustics: Facts and Models, 3rd ed., Springer.
+.IP \(bu 2
+ISO 226:2023, Acoustics \(em Normal equal-loudness-level contours.
+.SH AUTHOR
+(c) 2026 George Georgalis <george@iuxta.com> Unlimited use with attribution.

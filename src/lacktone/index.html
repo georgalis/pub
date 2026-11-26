@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+table { border-collapse: collapse; display: inline-block; max-width: 100%; overflow-x: auto; }
+th, td { border: 1px solid #999; padding: 0.3em 0.6em; }
+th[scope="row"] { text-align: left; }
+th[scope="row"], th[scope="row"] ~ td { vertical-align: top; }
+th[scope="row"] ~ td { overflow-wrap: anywhere; }
+td pre { white-space: pre-wrap; width: auto; margin: 0; }
+th[scope="row"] ~ td pre > code { display: flex; flex-direction: column; }
+th[scope="row"] ~ td pre > code > span { padding-left: calc(var(--indent, 0) * 1ch); text-indent: calc(var(--indent, 0) * -1ch); }
+section[role="doc-endnotes"] ol { list-style: none; padding-left: 0; }
+li[role="doc-endnote"] > p:first-of-type { display: inline; margin: 0; }
+</style>
+<link rel="stylesheet" href="/default.css">
+<link rel="stylesheet" href="./default.css">
+</head>
+<body>
+<h3 id=""><a href="../">/</a></h3>
+<h1 id="lacktone"><a href="./">lacktone</a></h1>
+<p>A sine-tone synthesizer that runs as a set of small looping shell programs. Each voice plays soft chords of pure sine tones, and as the voices drift in and out of step they form a slow, breathing drone that never returns to a fixed point. Left running, it makes a quiet, non-intrusive sonic atmosphere for anyone who enjoys sonic landscapes.</p>
+<p><em>(c) 2026 George Georgalis <a href="mailto:george@iuxta.com">george@iuxta.com</a> Unlimited use with attribution.</em></p>
+<p>The instrument is plain bash. Sourcing the function file defines <code>lacks</code>, <code>lackstop</code>, the sets and their <code>lack01</code> ... <code>lack29</code> aliases, and nothing else; <code>lacks.sh</code> runs any of them without loading the file into the interactive shell. Playback needs <code>play</code> from sox, <code>dc</code>, <code>awk</code> and <code>ps</code>. A <code>timeout</code> or <code>gtimeout</code> is optional; with one present every chord is guarded against a hung <code>play</code>.</p>
+<ul>
+<li><a href="./lacktone.fn.bash">lacktone.fn.bash</a> --- the instrument: voice definitions, the supervisor that starts and stops them, the aliases, and the sets from the reference chorus through the restated keys to the floor and deep registers.</li>
+<li><a href="./lacks.sh">lacks.sh</a> --- the same functions from <code>PATH</code>: sources the instrument per run, so the interactive shell carries none of it; <code>lacks.sh lack07 -50</code>, <code>lacks.sh lackstop</code>.</li>
+<li><a href="./lacktone.1">lacktone.1</a> --- the manual: options, gain, stopping, every set with its pedal, timing and offset; shown by <code>lacks --help</code>.</li>
+<li><a href="./lacktone-acoustic-analysis.md.html">lacktone-acoustic-analysis.md</a> --- what the instrument is and sounds like, a first listening session, and an acoustic account of every set: notes, chords, timing, phasing, register, extension and gain.</li>
+<li><a href="./makefile">makefile</a> --- check, doc, install, uninstall and dist under <code>$(DESTDIR)$(PREFIX)</code>.</li>
+</ul>
+<h2 id="install">Install</h2>
+<pre><code class="language-sh">make check                      # bash -n, and every shipped file present
+make doc                        # html pages via markdown.sh on PATH: index.html, *.md.html
+make install                    # PREFIX: /usr/local as root, $HOME as a user
+make install PREFIX=/opt/lacktone  # any other prefix
+make install MANDIR=/opt/man    # a man tree not under $PREFIX/share
+make install SCRIPTDIR=/opt/sub # where lacks.sh goes; default $PREFIX/sub
+make uninstall                  # same user and settings as the install
+make dist                       # lacktone-{xs}.tgz, extracting to lacktone-{xs}/
+</code></pre>
+<p><code>PREFIX</code> is <code>/usr/local</code> when installing as root and <code>$HOME</code> otherwise, so a user install lands in <code>~/sub</code>, <code>~/share/lacktone</code> and <code>~/share/man</code>. Install runs <code>make doc</code> first; the md documents are installed in any event, and their pages beside them when a renderer was found: <code>index.html</code> from this README, <code>lacktone-acoustic-analysis.md.html</code> from the analysis.</p>
+<table>
+<thead>
+<tr><th>Installed path</th><th>Content</th></tr>
+</thead>
+<tbody>
+<tr><td><code>$PREFIX/sub/lacks.sh</code></td><td>the wrapper; on <code>PATH</code>, it plays without the functions loaded</td></tr>
+<tr><td><code>$PREFIX/share/lacktone/lacktone.fn.bash</code></td><td>the instrument; source it from a shell profile, or leave it to <code>lacks.sh</code></td></tr>
+<tr><td><code>$MANDIR/man1/lacktone.1</code></td><td>the manual (<code>MANDIR</code> defaults to <code>$PREFIX/share/man</code>)</td></tr>
+<tr><td><code>$PREFIX/share/lacktone/*.md</code></td><td>this README and the acoustic analysis, with <code>index.html</code> and <code>lacktone-acoustic-analysis.md.html</code> when rendered</td></tr>
+</tbody>
+</table>
+<h2 id="quick-reference">Quick reference</h2>
+<pre><code class="language-bash">. ~/share/lacktone/lacktone.fn.bash   # a user install; /usr/local/share/... as root
+
+lacks                     # the reference chorus: eight voices in C, -55 dB
+lacks -50                 # any negative gain; 0 dB and above is refused
+lacks -f -24              # -25 dB or louder (gain plus offset) needs -f, force
+lack19                    # floor C4: a bass under every second chord
+lack07                    # deep Bb2 long: an octave down, slower, fuller
+lack02                    # deep A1: for systems reaching below 30 Hz
+lacks -55 1a 2b 5a 5a     # any mix of voices; @offset adds to the gain
+lacks -h                  # usage and the set list; --help opens the manual
+
+lacks.sh lack07 -50       # any of the above from PATH, functions not loaded
+lacks.sh lackstop now     # first argument a lacktone name, else it goes to lacks
+</code></pre>
+<p>Gain is attenuation, so the number runs backward: -55 is quiet, and -20 is already about 80% of what the system can deliver. Floor and deep sets add a fixed offset to whatever gain is given, so a raised gain raises them too. An effective gain of -25 dB or louder is refused unless <code>-f</code> (force) comes first, as in <code>lack07 -f -36</code>. Begin low.</p>
+<table>
+<thead>
+<tr><th>Stop</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td>ctrl-c</td><td>every voice finishes the chord it is on, then falls silent on its fade</td></tr>
+<tr><td>ctrl-c again</td><td>cut immediately</td></tr>
+<tr><td><code>lackstop</code> / <code>lackstop now</code></td><td>the same two stops, from another shell (or <code>lacks.sh lackstop</code>)</td></tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr><th>Family</th><th>Aliases</th><th>Character</th></tr>
+</thead>
+<tbody>
+<tr><td>refchorus</td><td><code>lacks</code>, <code>lack_refchorus_c4</code></td><td>the phrase at its home pitch, the sound everything is measured against</td></tr>
+<tr><td>restated</td><td><code>lack29</code> (Gb4) ... <code>lack23</code> (Bb3)</td><td>the chorus in six other keys; <code>lack25</code> is C with one treble tone moved to G2 in the bass</td></tr>
+<tr><td>floor</td><td><code>lack22</code> (Eb4) ... <code>lack15</code> (Ab3)</td><td>a bass under every second chord, chords slightly lengthened</td></tr>
+<tr><td>deep</td><td><code>lack14</code> (G3) ... <code>lack01</code> (F1)</td><td>the floor an octave and more down, slower and louder by pitch; <code>lack07</code> is the calibration anchor</td></tr>
+</tbody>
+</table>
+<p>A running tally of chords is written to <code>~/Downloads/tmp/lacktone</code> (or <code>~/tmp/lacktone</code>), a line per run: hex seconds and date, the set name, then one <code>{gain}db-t{time}-{voice}</code> entry per phrase.</p>
+</body>
+</html>
