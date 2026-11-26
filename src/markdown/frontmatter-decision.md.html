@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>frontmatter-decision</title>
+<meta name="description" content="Front matter in markdown.sh --- purpose, Synectics excursion, option space, naming constraints, latent hazards, and the decision taken.">
+<meta name="status" content="decided">
+<meta name="date" content="2026-11-24">
+<meta name="subject" content="markdown.sh org 6ac19d83, studied at rev 6ac1a07f, decided at rev 6b068dc1, table reshaped at rev 6b06969f, cells refined at rev 6b070079 as markdown.fn.bash">
+<style>
+table { border-collapse: collapse; display: inline-block; max-width: 100%; overflow-x: auto; }
+th, td { border: 1px solid #999; padding: 0.3em 0.6em; }
+th[scope="row"] { text-align: left; }
+th[scope="row"], th[scope="row"] ~ td { vertical-align: top; }
+th[scope="row"] ~ td { overflow-wrap: anywhere; }
+td pre { white-space: pre-wrap; width: auto; margin: 0; }
+th[scope="row"] ~ td pre > code { display: flex; flex-direction: column; }
+th[scope="row"] ~ td pre > code > span { padding-left: calc(var(--indent, 0) * 1ch); text-indent: calc(var(--indent, 0) * -1ch); }
+section[role="doc-endnotes"] ol { list-style: none; padding-left: 0; }
+li[role="doc-endnote"] > p:first-of-type { display: inline; margin: 0; }
+</style>
+<link rel="stylesheet" href="/default.css">
+<link rel="stylesheet" href="./default.css">
+</head>
+<body>
+<table>
+<tbody>
+<tr><th scope="row">name</th><td><span>frontmatter-decision</span></td></tr>
+<tr><th scope="row">description</th><td>Front matter in markdown.sh --- purpose, Synectics excursion, option space, naming constraints, latent hazards, and the decision taken.</td></tr>
+<tr><th scope="row">status</th><td><span>decided</span></td></tr>
+<tr><th scope="row">date</th><td><span>2026-11-24</span></td></tr>
+<tr><th scope="row">subject</th><td>markdown.sh org 6ac19d83, studied at rev 6ac1a07f, decided at rev 6b068dc1, table reshaped at rev 6b06969f, cells refined at rev 6b070079 as markdown.fn.bash</td></tr>
+</tbody>
+</table>
+<h1 id="front-matter-in-markdownsh-consumed-shown-or-discarded">Front Matter in markdown.sh: Consumed, Shown, or Discarded</h1>
+<p><em>(c) 2026 George Georgalis <a href="mailto:george@iuxta.com">george@iuxta.com</a> Unlimited use with attribution.</em></p>
+<p>A decision study, written before the change it led to. The file set under review is <a href="./">README.md</a>, <a href="./default.css">default.css</a>, <a href="./markdown-help.md.html">markdown-help.md</a> and <a href="./markdown.sh">markdown.sh</a>; front matter handling is the only behavior in question, with output file naming examined as the constraint any front matter change must respect. When a change is chosen, the script, the regenerated help corpus, the README and (if styling is touched) the stylesheet ship together as one versioned archive. Since rev 6b070079 the script is the <code>markdown</code> function in <a href="./markdown.fn.bash">markdown.fn.bash</a>; the study keeps its original name for the renderer it examined.</p>
+<p>This document carries front matter of its own and is therefore a live specimen: on GitHub its opening block appears as a metadata table; rendered by <code>markdown.sh</code> before rev 6b068dc1, the block vanished and the page had no <code>&lt;title&gt;</code>. The difference between those two readings is the subject. The study below is kept as written; the decision it led to is recorded first.</p>
+<h2 id="contents">Contents</h2>
+<nav>
+<ul>
+<li><a href="#decision-taken">Decision taken</a></li>
+<li><a href="#scope-and-boundaries">Scope and boundaries</a></li>
+<li><a href="#the-present-behavior-measured">The present behavior, measured</a></li>
+<li><a href="#what-front-matter-is-for">What front matter is for</a>
+<ul>
+<li><a href="#suppression-without-consumption">Suppression without consumption</a></li>
+</ul></li>
+<li><a href="#a-synectics-excursion">A Synectics excursion</a>
+<ul>
+<li><a href="#problem-as-given-and-the-purge">Problem as given, and the purge</a></li>
+<li><a href="#problem-as-understood">Problem as understood</a></li>
+<li><a href="#direct-analogy-the-letter-and-its-envelope">Direct analogy: the letter and its envelope</a></li>
+<li><a href="#personal-analogy-being-the-block">Personal analogy: being the block</a></li>
+<li><a href="#symbolic-analogy-a-book-title-for-the-conflict">Symbolic analogy: a book title for the conflict</a></li>
+<li><a href="#fantasy-analogy">Fantasy analogy</a></li>
+<li><a href="#force-fit">Force fit</a></li>
+</ul></li>
+<li><a href="#the-option-space">The option space</a>
+<ul>
+<li><a href="#option-e-consume-and-show-deferentially">Option E: consume and show deferentially</a></li>
+<li><a href="#option-d-consume-only">Option D: consume only</a></li>
+<li><a href="#option-c-show-verbatim">Option C: show verbatim</a></li>
+<li><a href="#option-b-show-as-a-table-github-style">Option B: show as a table, GitHub style</a></li>
+<li><a href="#option-a-status-quo-skip">Option A: status quo, skip</a></li>
+<li><a href="#option-f-caller-or-document-chooses">Option F: caller or document chooses</a></li>
+<li><a href="#option-g-delegate-to-yml2md">Option G: delegate to yml2md</a></li>
+<li><a href="#comparison">Comparison</a></li>
+</ul></li>
+<li><a href="#file-naming-as-constraint-and-ramification">File naming as constraint and ramification</a></li>
+<li><a href="#latent-hazards-independent-of-the-decision">Latent hazards, independent of the decision</a></li>
+<li><a href="#distribution-notes-on-the-familiar-answers">Distribution notes on the familiar answers</a></li>
+<li><a href="#what-the-decision-requires">What the decision requires</a></li>
+<li><a href="#the-envelope-already-has-an-address-window">The envelope already has an address window</a></li>
+</ul>
+</nav>
+<hr />
+<h2 id="decision-taken">Decision taken</h2>
+<p>Settled at rev 6b068dc1, the decision combines Option D and Option B: front matter is both consumed and shown, and the deferential <code>&lt;details&gt;</code> wrapper of Option E is not used. Only a well-formed block counts; any other block renders as markdown, because the renderer does not correct its input.</p>
+<ul>
+<li><strong>Well formed</strong> means <code>---</code> on the first line, a closing <code>---</code> or <code>...</code>, and between them only top-level <code>key: value</code> lines, indented or <code>- </code> lines belonging to the key above, column-0 <code>#</code> comments, and blanks; at least one key, no key repeated, no tab indentation, and no unclosed or trailing-text quote on a flat value.</li>
+<li><strong>Consumed</strong>: <code>title</code>, else <code>name</code>, becomes <code>&lt;title&gt;</code>; every other flat key becomes <code>&lt;meta name=key&gt;</code>. A block scalar folds to one line for its meta; a nested value has none.</li>
+<li><strong>Shown</strong>: the body opens on a two-column table, one row per key, the key as a row header (<code>th scope="row"</code>) and its value beside it. Values are plain text; a nested or block value appears verbatim in a <code>pre</code> inside its cell rather than as nested tables, so no YAML parser is needed. Reversal recorded in place: rev 6b068dc1 used GitHub's horizontal layout, keys as the header row and values as one row; rev 6b06969f turned it to keys down the left, which reads more directly and keeps long values such as a skill <code>description</code> from widening the table (the concern Option B raised).</li>
+<li><strong>Held to the body width</strong> (rev 6b06969f): measured at rev 6b068dc1, a front matter table with a long description, a long URL and a nested value ended at 1849 px against a body content edge of 788 px. The envelope defaults now hold every table to the body width, scrolling inside its own box; a front matter value may break inside a long token, and a nested value wraps in its cell. Measured again at 1280 px and 420 px, with and without <code>default.css</code>, the table stays within the body.</li>
+<li><strong>Cells refined</strong> (rev 6b070079, evaluated beside the prior release in every pairing of old and new renderer and stylesheet, with no body table changed):
+<ul>
+<li>Key rows level with their values: <code>default.css</code> gives <code>th[scope="row"]</code> the <code>td</code> padding and border. A first attempt aligned the rows on their baselines in the renderer; it left a sub-pixel vertical overflow that showed as a scroll bar, then as a cropped last row when clipped, and was withdrawn.</li>
+<li>A flat value with no spaces (URL, hash, path) comes in a bare <code>&lt;span&gt;</code>, which <code>default.css</code> breaks mid-word rather than at slashes; prose values still wrap at word breaks.</li>
+<li>A nested or block value comes one <code>&lt;span&gt;</code> per source line, an indented line carrying its leading-space count as <code>style="--indent: n"</code>, the first style attribute the renderer emits, as data. <code>default.css</code> hangs each wrapped line 6 characters in from where that line begins, at any depth. Unstyled, the block reads exactly as its source; styled, a selection copies exactly as its source, blank lines included. Two inner spans per line (indent, text) were tried first and dropped: copying broke each line at the indent.</li>
+</ul></li>
+<li><strong>Retired</strong>: the MultiMarkdown-style skip of leading <code>Key: value</code> lines; such lines now render as a paragraph, as on GitHub.</li>
+<li><strong>Fixed by the same rule</strong>: both latent hazards. An unclosed block, and a block with a stray line, are not well formed and render as written.</li>
+<li><strong>Unchanged</strong>: output naming. Front matter never influences the output path.</li>
+</ul>
+<p>Corpus cases T53, T54 and T57 to T61 hold the behavior. The head elements lie outside the <code>-f</code> fragment, so the corpus checks the table, not the head.</p>
+<h2 id="scope-and-boundaries">Scope and boundaries</h2>
+<p>The intent: lay out what front matter is for, how the present renderer treats it, what alternatives exist, and what each would cost, so that any later revision to front matter processing is made with context, ramification and tradeoff in view.</p>
+<p>The boundaries. Included are the <code>---</code> front matter block, its sibling the MultiMarkdown-style metadata skip (the two share one function call and one line of the divergence table, so they form one decision surface), the HTML document envelope where front matter could land, and the output naming rules that front matter must not disturb. Excluded are every other renderer behavior and any implementation; no code is proposed here.</p>
+<p>Disqualifying applications. This study would mislead if read as a claim about GitHub's exact rendering of edge cases --- the GitHub behaviors marked <em>expected</em> below are pattern-derived and unverified against a live repository. It would also mislead if applied to a pipeline whose front matter drives a site generator (layouts, permalinks, collections); <code>markdown.sh</code> is a single-file renderer with no such consumer, and that absence is the crux.</p>
+<h2 id="the-present-behavior-measured">The present behavior, measured</h2>
+<p><code>markdown.sh -c</code> passes all 56 cases. Front matter is governed by two functions run in sequence at the head of the <code>END</code> block: <code>skip_metadata(skip_front_matter())</code>.</p>
+<ul>
+<li><code>skip_front_matter</code> consumes a block when line 1 is <code>---</code> and line 2 matches <code>^[^ \t]+:([ \t]|$)</code>; the block closes at <code>---</code> or <code>...</code>, <strong>or runs to end of input</strong> when no closer appears.</li>
+<li><code>skip_metadata</code> then consumes a leading run of two or more <code>Key: value</code> lines ending at a blank line or end of input.</li>
+<li>Nothing consumed is retained. The envelope (<code>envelope_head</code>) emits charset, viewport, inline defaults and two stylesheets, and no <code>&lt;title&gt;</code> element at all.</li>
+</ul>
+<p>Probes run against the shipped script, beyond the corpus cases T53 to T56:</p>
+<table>
+<thead>
+<tr><th>Probe</th><th>Source opening</th><th>Current output</th><th>GitHub (expected, unverified)</th></tr>
+</thead>
+<tbody>
+<tr><td>Unterminated block</td><td><code>---</code>, <code>Note: x</code>, blank, <code># Heading</code>, <code>Body para.</code></td><td>empty --- the whole document is consumed</td><td>rule, then content rendered</td></tr>
+<tr><td>Rule, key line, later rule</td><td><code>---</code>, <code>Warning: read first</code>, blank, <code>Body.</code>, <code>---</code>, <code>More.</code></td><td><code>&lt;p&gt;More.&lt;/p&gt;</code> only; everything before the second rule lost</td><td>rule, paragraphs, setext or rule</td></tr>
+<tr><td>Comment-led YAML</td><td><code>---</code>, <code># c</code>, <code>name: x</code>, <code>---</code></td><td><code>&lt;hr /&gt;</code>, <code>&lt;h1&gt;c&lt;/h1&gt;</code>, <code>&lt;h2&gt;name: x&lt;/h2&gt;</code></td><td>metadata table</td></tr>
+<tr><td>Front matter then key lines</td><td>block, then <code>Status: draft</code>, <code>Owner: me</code>, blank, <code>Body.</code></td><td><code>&lt;p&gt;Body.&lt;/p&gt;</code>; both blocks discarded</td><td>table, then a visible paragraph</td></tr>
+<tr><td>Closer <code>...</code></td><td><code>---</code>, <code>a: 1</code>, <code>...</code></td><td>skipped as front matter</td><td>uncertain</td></tr>
+<tr><td>Nested YAML</td><td><code>metadata:</code> with an indented child, flow list</td><td>skipped correctly</td><td>nested tables</td></tr>
+<tr><td>Leading blank line</td><td>blank, then a valid block</td><td><code>&lt;hr /&gt;</code>, <code>&lt;h2&gt;name: x&lt;/h2&gt;</code></td><td>not front matter (rule plus setext heading)</td></tr>
+</tbody>
+</table>
+<p>The last row is agreement, not defect: front matter must begin on line 1 in both renderers. The first two rows are defects in any outcome of the decision; they are listed again under latent hazards.</p>
+<h2 id="what-front-matter-is-for">What front matter is for</h2>
+<p>Front matter is a document's declaration of itself, addressed to a reader other than the one reading the prose. The convention was popularized by a static site generator, where the block carries layout, title and permalink for the build to consume<a href="#fn-1" role="doc-noteref"><span>[^</span>1<span>]</span></a>; GitLab, Gitea and others adopted it as a general metadata channel<a href="#fn-4" role="doc-noteref"><span>[^</span>4<span>]</span></a><a href="#fn-5" role="doc-noteref"><span>[^</span>5<span>]</span></a>. In the corpus this renderer serves, the block has at least three recurring offices:</p>
+<ul>
+<li><strong>Identity</strong> --- <code>name</code>, <code>title</code>: what the document is called, independent of its filename.</li>
+<li><strong>Summons</strong> --- <code>description</code>: the one sentence by which a machine decides whether to load the document. In a skill file this is the single most consequential line; the body is read only if the description earns it.</li>
+<li><strong>Provenance and state</strong> --- <code>date</code>, <code>status</code>, <code>sources</code>, <code>aliases</code>, revision stamps: when, from where, under what other names.</li>
+</ul>
+<p>Three readers meet the block. The <strong>consuming machine</strong> (a skill loader, a build system, a memory index) reads it and never shows it. The <strong>native viewer</strong> --- GitHub --- has no consumer of its own and, since 2013, shows it: GitHub renders this metadata within the page as a horizontal table<a href="#fn-2" role="doc-noteref"><span>[^</span>2<span>]</span></a>, nesting tables for structured values<a href="#fn-3" role="doc-noteref"><span>[^</span>3<span>]</span></a>. The <strong>static HTML reader</strong> of <code>markdown.sh</code> output currently receives neither consumption nor display.</p>
+<h3 id="suppression-without-consumption">Suppression without consumption</h3>
+<p>That last sentence holds the whole problem, and it needs a name to carry forward: <em>suppression without consumption</em>. A site generator hides front matter because it has used it --- the title has gone into <code>&lt;title&gt;</code>, the layout has wrapped the page, the date has sorted the index. Suppression there is the visible trace of consumption. <code>markdown.sh</code> inherited the suppression but none of the consumption; the block is hidden not because it was used but because hiding is what converters were seen to do. Suppression without consumption is therefore not a design choice so much as a residue of one, and the honest question is whether any renderer that does not consume front matter has a reason to suppress it. GitHub's answer, as a viewer with no consumer, is no. Where <code>markdown.sh</code> stands is the decision.</p>
+<p>The principle that falls out is compact: front matter should be <strong>consumed or shown</strong> --- moved into the envelope where it does work, or displayed where it informs --- and never merely discarded. Every option below is a position on consumed or shown.</p>
+<h2 id="a-synectics-excursion">A Synectics excursion</h2>
+<p>Synectics, as developed by Gordon and extended by Prince<a href="#fn-6" role="doc-noteref"><span>[^</span>6<span>]</span></a><a href="#fn-7" role="doc-noteref"><span>[^</span>7<span>]</span></a>, separates the problem as given from the problem as understood, purges the obvious answers early so they stop crowding the field, then deliberately leaves the problem through analogy --- making the familiar strange --- before force-fitting what the excursion found back onto the problem. The method suits this question because the obvious answers (keep skipping; copy GitHub's table) are both pattern-derived, and the case for something else must come from outside the pattern.</p>
+<h3 id="problem-as-given-and-the-purge">Problem as given, and the purge</h3>
+<p><em>Problem as given</em>: should <code>markdown.sh</code> skip front matter or render it as GitHub does?</p>
+<p><em>Purge</em> --- the immediate answers, recorded so they can be set aside:</p>
+<ol>
+<li>Keep skipping; it is clean and it passes the corpus.</li>
+<li>Render a horizontal table, matching GitHub.</li>
+<li>Render the raw block in a code fence, as GitLab does.</li>
+<li>Add a flag and let the caller choose.</li>
+</ol>
+<h3 id="problem-as-understood">Problem as understood</h3>
+<p>Restated as "how to" springboards, which is the Synectics form for a goal that invites rather than closes:</p>
+<ul>
+<li>How to let the HTML page carry the document's declaration of itself without disturbing the two-reading invariant (one file, read natively and as static HTML).</li>
+<li>How to give a page whose filename is generic (<code>README.md</code>, <code>SKILL.md</code>) an identity a browser tab, bookmark or search index can use.</li>
+<li>How to fail safe: a malformed block should never cost the body.</li>
+<li>How to keep the awk program free of a YAML parser it cannot afford.</li>
+</ul>
+<h3 id="direct-analogy-the-letter-and-its-envelope">Direct analogy: the letter and its envelope</h3>
+<p>The nearest analogue in the physical world is a posted letter. The envelope carries address, sender and postmark; the letter carries the message. Postal machinery consumes the envelope; the recipient reads the letter; and a careful recipient keeps the envelope with the letter, because the postmark dates it and the return address says who wrote it. A secretary who opened mail and threw every envelope away would deliver the message and lose its provenance --- which is exactly what the static page does today.</p>
+<p>The analogy sharpens further. <code>markdown.sh</code> already writes an envelope: its function is literally named <code>envelope_head</code>. That envelope has an address window (<code>&lt;title&gt;</code>) and room for a postmark (<code>&lt;meta&gt;</code>), and both are empty. The front matter is a ready-made address with nowhere to go. Consumption, in this picture, is not an invention; it is filling in the envelope the script already prints.</p>
+<p>Other direct analogies point the same way. A book's title page verso (copyright, edition, catalog data) is printed, not discarded, yet set apart from chapter one in smaller type. An HTTP response has headers and body; a browser consumes the headers and a developer tool shows them on request. A museum label sits beside the specimen, never on it. Each analogue keeps the metadata, separates it from the body, and lets the reader choose how far to look --- shown, but deferentially.</p>
+<h3 id="personal-analogy-being-the-block">Personal analogy: being the block</h3>
+<p>To be the front matter of a skill file: written first, read first by the loader, the reason the document is ever opened. On GitHub, displayed in a table above the title like a nameplate. Converted to static HTML, erased --- the page now opens on a body that assumes an introduction no one gave. The body is still correct, but it reads like a reply whose question has been removed. The personal analogy names what is lost by suppression: not data, which survives in the source, but the page's capacity to introduce itself.</p>
+<h3 id="symbolic-analogy-a-book-title-for-the-conflict">Symbolic analogy: a book title for the conflict</h3>
+<p>Synectics asks for a two-word compression of the paradox, a "book title". Candidates: <em>Addressed Silence</em> --- the block speaks to machines and is mute to readers; <em>Deferential Header</em> --- present, separate, subordinate. The second is the more useful because it names a solution shape rather than the problem: metadata kept on the page but yielding the reader's first attention to the body.</p>
+<h3 id="fantasy-analogy">Fantasy analogy</h3>
+<p>If the renderer could do anything: the front matter would fold itself into the browser tab and the bookmark, leave a small disclosure triangle at the top of the page for the reader who wants provenance, and say nothing at all to the reader who does not. HTML has that triangle natively: <code>&lt;details&gt;</code> with a <code>&lt;summary&gt;</code>. It is a native element, consistent with the script's rule of no classes or divisions, invisible in bulk until opened, and styleable from <code>default.css</code> without new hooks. The fantasy, once examined, turns out to be ordinary HTML.</p>
+<h3 id="force-fit">Force fit</h3>
+<p>Returning the excursion's findings to the problem as understood:</p>
+<ul>
+<li>From the envelope: <strong>consume</strong> identity into <code>&lt;title&gt;</code> and summons into <code>&lt;meta name="description"&gt;</code>. This answers the generic-filename springboard directly.</li>
+<li>From the title page verso and the museum label: <strong>show</strong>, but set apart --- a deferential header.</li>
+<li>From the fantasy: show it inside <code>&lt;details&gt;</code>, so the default reading is the body and provenance is one click away.</li>
+<li>From the purge's GitLab answer: when the block is not simple, show it <strong>verbatim</strong> (a <code>yaml</code> code fence) rather than parse it; verbatim display is exact and costs no YAML parser.</li>
+</ul>
+<p>The force-fit result --- consume what maps cleanly, show everything verbatim and deferentially --- is a synthesis without a direct precedent in the renderers surveyed; GitHub shows without consuming, generators consume without showing, GitLab shows verbatim without consuming. It is offered as a coherent candidate, not a validated one.</p>
+<h2 id="the-option-space">The option space</h2>
+<p>Each option is given in the itemized-response form: what it does well, what it could grow into, and the concern that must be overcome. Options are ordered with the lower-frequency approaches first, since the familiar ones are least in need of advocacy.</p>
+<h3 id="option-e-consume-and-show-deferentially">Option E: consume and show deferentially</h3>
+<p>The force-fit result. <code>title</code> (or <code>name</code>) becomes <code>&lt;title&gt;</code>; <code>description</code> becomes <code>&lt;meta name="description"&gt;</code>; the full block, verbatim, renders at the top of the body inside <code>&lt;details&gt;&lt;summary&gt;front matter&lt;/summary&gt;&lt;pre&gt;&lt;code class="language-yaml"&gt;...&lt;/code&gt;&lt;/pre&gt;&lt;/details&gt;</code>.</p>
+<ul>
+<li>Plus: no metadata lost; page identity restored; body unchanged in position and reading flow; no YAML parsing --- only two top-level scalar keys need extraction, by line match; native elements only.</li>
+<li>Potential: <code>default.css</code> can style <code>body &gt; details:first-of-type</code> without classes; <code>&lt;title&gt;</code> fallback to the first <code>#</code> heading would give every page a title, front matter or not.</li>
+<li>Concern: diverges from GitHub's table in look, though not in information. Scalar extraction must handle quoting and folded values (<code>description: &gt;</code>) or decline them; a declined value simply leaves <code>&lt;title&gt;</code> to the fallback. The <code>language-yaml</code> class is already within the script's stated exceptions.</li>
+</ul>
+<h3 id="option-d-consume-only">Option D: consume only</h3>
+<p><code>&lt;title&gt;</code> and <code>&lt;meta&gt;</code> from front matter; block otherwise suppressed.</p>
+<ul>
+<li>Plus: smallest visible change; the page gains identity; suppression now has consumption behind it, so it is honest.</li>
+<li>Concern: keys beyond title and description (<code>status</code>, <code>date</code>, <code>aliases</code>) still vanish; the static reader still cannot see what the GitHub reader sees.</li>
+</ul>
+<h3 id="option-c-show-verbatim">Option C: show verbatim</h3>
+<p>The block as a <code>yaml</code> code fence at the top of the body, no consumption.</p>
+<ul>
+<li>Plus: exact, parser-free, trivially testable, mirrors GitLab.</li>
+<li>Concern: the first thing a reader meets is configuration syntax; on skill pages the long <code>description</code> line runs wide in a <code>pre</code> styled <code>width: max-content</code>.</li>
+</ul>
+<h3 id="option-b-show-as-a-table-github-style">Option B: show as a table, GitHub style</h3>
+<p>Keys as a header row, values as one row; nested values as nested tables.</p>
+<ul>
+<li>Plus: closest visual parity with GitHub, the reference renderer.</li>
+<li>Potential: a transposed (vertical, key-per-row) table reads better when values are long --- a skill <code>description</code> in a horizontal table is one very wide cell, a complaint already raised against GitHub's layout<a href="#fn-8" role="doc-noteref"><span>[^</span>8<span>]</span></a>.</li>
+<li>Concern: requires a YAML subset parser in awk. Flat <code>key: value</code> is easy; block scalars, flow sequences, nested maps and quoted strings are not. Any subset invites the question of what happens outside it, and the answer must be a fallback (to Option C) rather than an error. The skill-file format in this corpus routinely uses multi-line <code>description</code> values, so the fallback would be common, not exceptional.</li>
+</ul>
+<h3 id="option-a-status-quo-skip">Option A: status quo, skip</h3>
+<ul>
+<li>Plus: zero change; corpus T53 to T56 stand.</li>
+<li>Concern: suppression without consumption persists; generic-named pages stay untitled; the two latent hazards below remain unless fixed separately.</li>
+</ul>
+<h3 id="option-f-caller-or-document-chooses">Option F: caller or document chooses</h3>
+<p>A flag (<code>-m skip|pre|table</code>) or an in-document directive in the manner of <code>&lt;!--contents--&gt;</code>, for example <code>&lt;!--frontmatter details--&gt;</code>, invisible on GitHub.</p>
+<ul>
+<li>Plus: per-document control without breaking existing pages.</li>
+<li>Concern: a mode is a decision deferred to every author on every document; the directive form also sits below the block it governs, which is legal (input is read whole) but unusual. A default is still required, so this option decides nothing on its own.</li>
+</ul>
+<h3 id="option-g-delegate-to-yml2md">Option G: delegate to yml2md</h3>
+<p>Extract the block and render it through the companion YAML-to-markdown extractor, then through the renderer.</p>
+<ul>
+<li>Plus: full structural rendering of nested YAML with code that already exists.</li>
+<li>Concern: breaks the single-file self-containment the renderer is built around (portable bash plus one inline awk program); creates a runtime dependency and a corpus that cannot test itself without a second script.</li>
+</ul>
+<h3 id="comparison">Comparison</h3>
+<table>
+<thead>
+<tr><th>Option</th><th>Page title</th><th>Static reader sees metadata</th><th>YAML parsing</th><th>GitHub visual parity</th><th>Body flow disturbed</th></tr>
+</thead>
+<tbody>
+<tr><td>E consume and show deferentially</td><td>yes</td><td>on request</td><td>two scalars</td><td>partial</td><td>no</td></tr>
+<tr><td>D consume only</td><td>yes</td><td>no</td><td>two scalars</td><td>no</td><td>no</td></tr>
+<tr><td>C show verbatim</td><td>no</td><td>yes</td><td>none</td><td>partial</td><td>yes</td></tr>
+<tr><td>B show as table</td><td>no</td><td>yes</td><td>subset</td><td>high</td><td>yes</td></tr>
+<tr><td>A skip</td><td>no</td><td>no</td><td>none</td><td>none</td><td>no</td></tr>
+<tr><td>F mode or directive</td><td>per mode</td><td>per mode</td><td>per mode</td><td>per mode</td><td>per mode</td></tr>
+<tr><td>G delegate</td><td>no</td><td>yes</td><td>full, external</td><td>high</td><td>yes</td></tr>
+</tbody>
+</table>
+<h2 id="file-naming-as-constraint-and-ramification">File naming as constraint and ramification</h2>
+<p>Output naming in <code>markdown.sh</code> is purely path-derived: <code>x.md</code> becomes <code>x.md.html</code>, <code>README.md</code> becomes <code>index.html</code>, and <code>rewrite_local</code> rewrites <code>./x.md</code> link targets to <code>./x.md.html</code> (and <code>./README.md</code> targets to <code>./</code>) by string alone, without opening the target. That syntactic determinism is what lets every link resolve without a site build.</p>
+<p>The ramification for front matter is a firm boundary: <strong>front matter must never influence the output path</strong>. Site generators routinely honor <code>permalink</code> or <code>slug</code> keys; adopting that here would let one file's metadata silently break every link pointing at it, since the linking file cannot know the target's front matter. Whatever is chosen, consumption stops at the envelope.</p>
+<p>The naming convention also explains why consumption matters more here than in most renderers. The corpus favors generic, role-named files --- <code>README.md</code>, <code>SKILL.md</code>, <code>glossary.md</code> --- whose identity lives elsewhere: in the parent directory name, or in front matter <code>name</code>. A directory of skills rendered today yields many pages whose only browser-visible identity is <code>SKILL.md.html</code>. The memory-store convention makes the same point from the other side: its <code>name</code> key is defined to match the path stem, so filename and front matter agree by rule. Generic filenames delegate identity; front matter is where it was delegated to; and the HTML envelope is the only place a static page can hand it to the browser.</p>
+<p>One related observation, outside this decision but adjacent to it: <code>SKILL.md</code> renders to <code>SKILL.md.html</code>, not <code>index.html</code>, so a skill directory without a <code>README.md</code> has no directory index on a static host. That is a naming question, recorded here and not pursued.</p>
+<h2 id="latent-hazards-independent-of-the-decision">Latent hazards, independent of the decision</h2>
+<p>Two defects in <code>skip_front_matter</code> stand whatever option is chosen, and the versioned archive should correct them alongside it.</p>
+<ol>
+<li><strong>Unterminated block consumes the document.</strong> With no closing delimiter, the block "runs to end of input", and the page renders empty. The safe behavior --- and, as expected, GitHub's --- is that a block without a closer is not front matter; the opening <code>---</code> becomes a rule and the rest renders.</li>
+<li><strong>A rule followed by a key-like line captures content.</strong> A document that opens on a thematic break followed by <code>Warning: ...</code> or <code>Note: ...</code> is treated as front matter up to the next <code>---</code> anywhere in the document, which may be a deliberate rule many paragraphs later. Requiring a closer narrows this; requiring every line of the block to look like YAML (key line, indented continuation, list item, comment or blank) closes it.</li>
+</ol>
+<p>A third item is a parity gap rather than a defect: a block whose first line is a YAML comment is not recognized, and renders as a rule plus setext headings. The second-line predicate could admit <code>#</code> comment lines.</p>
+<p>The metadata skip (T54) deserves the same scrutiny under consumed or shown. GitHub renders a leading pair of <code>Key: value</code> lines as an ordinary paragraph; <code>markdown.sh</code> discards them. That is suppression without consumption in its purest form --- the content is visible natively and absent in HTML, with nothing gained. Options are to retire the skip (aligning with GitHub), or to treat the block exactly as front matter is treated under the chosen option.</p>
+<h2 id="distribution-notes-on-the-familiar-answers">Distribution notes on the familiar answers</h2>
+<p>Two of the purged answers owe their prominence to how often they appear rather than to fit, and are flagged for that reason.</p>
+<ul>
+<li><em>Skip front matter</em> is the overwhelmingly common converter behavior because most converters that encounter front matter are site generators, which consume it. The pattern is real; its justification does not transfer to a renderer with no consumer. Visibility bias: high. Confidence that skip is merely inherited here, not chosen: moderate to high, given the absence of any consumer in the script.</li>
+<li><em>Render GitHub's table</em> is the common viewer behavior because one large viewer did it first and others followed its users' expectations. It is the parity answer, and parity is a stated goal of this renderer; but the table's layout was designed for short scalar values, and the skill-file corpus does not have short values. Institutional influence: moderate.</li>
+</ul>
+<p>The uncertain points worth settling empirically before the archive is built: GitHub's handling of an unterminated block, of a <code>...</code> closer, and of a block whose YAML fails to parse. One scratch file per case in a test repository answers all three; the results become <code>Expected</code> blocks in new corpus cases.</p>
+<h2 id="what-the-decision-requires">What the decision requires</h2>
+<p>The questions OP settles before any code is written:</p>
+<ol>
+<li>Which position on consumed or shown: A, B, C, D, E, or F with a default.</li>
+<li>If consuming: which keys map to the envelope (<code>title</code> then <code>name</code> for <code>&lt;title&gt;</code>; <code>description</code> for <code>&lt;meta&gt;</code>), and whether <code>&lt;title&gt;</code> falls back to the first <code>#</code> heading when no front matter exists.</li>
+<li>If showing: verbatim or table; deferential (<code>&lt;details&gt;</code>) or open; horizontal or transposed if a table.</li>
+<li>Whether the metadata skip is retired, kept, or folded into the same treatment.</li>
+<li>Whether the two latent hazards are fixed in the same archive (recommended, since they share the function).</li>
+</ol>
+<p>What the versioned archive then contains: <code>markdown.sh</code> with a new <code>rev</code> line; <code>markdown-help.md</code> regenerated by <code>markdown.sh -H</code> so the copy and the source cannot drift; revised T53 to T56 and new <code>nolive</code> cases for each hazard and each new behavior; the README divergence table and feature line updated; and <code>default.css</code> only if a new element (a <code>details</code> block, a metadata table) needs styling.</p>
+<h2 id="the-envelope-already-has-an-address-window">The envelope already has an address window</h2>
+<p>The renderer was built around a document envelope, named it so in its own source, and left the address window blank while discarding the one block in every document written to fill it. GitHub, lacking an envelope, prints the address on the page; site generators, owning one, write the address in and throw the slip away. <code>markdown.sh</code> owns the envelope and throws the slip away unwritten --- suppression without consumption, the generator's habit without the generator's reason. Seen whole, the decision is less about tables or fences than about a single verb: front matter is either consumed or shown, and the one outcome the evidence does not support is the present one, in which it is neither. This document's own opening block, invisible in its rendered page and tabled on GitHub, is the specimen of that gap; whichever option closes it, the test is that the block reaches the browser in some form when this page is rendered again.</p>
+<section id="footnotes" role="doc-endnotes">
+<hr />
+<ol>
+<li id="fn-1" role="doc-endnote"><span>[^1]: </span><p>GitHub Docs, "Using YAML frontmatter" --- describes front matter as an authoring convention popularized by Jekyll for adding page metadata. <a href="https://docs.github.com/en/enterprise-server@3.7/contributing/writing-for-github-docs/using-yaml-frontmatter">https://docs.github.com/en/enterprise-server@3.7/contributing/writing-for-github-docs/using-yaml-frontmatter</a></p></li>
+<li id="fn-2" role="doc-endnote"><span>[^2]: </span><p>The GitHub Blog, "Viewing YAML Metadata in your Documents", 27 September 2013 --- announces rendering of front matter as a horizontal table, for any supported prose format. <a href="https://github.blog/news-insights/product-news/viewing-yaml-metadata-in-your-documents/">https://github.blog/news-insights/product-news/viewing-yaml-metadata-in-your-documents/</a></p></li>
+<li id="fn-3" role="doc-endnote"><span>[^3]: </span><p>Atlassian issue BSERV-10580, "Recognize YAML header in Markdown files" --- comment noting GitHub renders the YAML header as nested tables. <a href="https://jira.atlassian.com/browse/BSERV-10580">https://jira.atlassian.com/browse/BSERV-10580</a></p></li>
+<li id="fn-4" role="doc-endnote"><span>[^4]: </span><p>GitLab Flavored Markdown documentation, Front matter (16.2) --- front matter is displayed as-is, in a box at the top of the document. <a href="https://archives.docs.gitlab.com/16.2/ee/user/markdown.html">https://archives.docs.gitlab.com/16.2/ee/user/markdown.html</a>; see also GitLab merge request 3072, which chose a formatted code block over tables. <a href="https://gitlab.com/gitlab-org/gitlab-foss/-/merge_requests/3072">https://gitlab.com/gitlab-org/gitlab-foss/-/merge_requests/3072</a></p></li>
+<li id="fn-5" role="doc-endnote"><span>[^5]: </span><p>Gitea commit 0be25e2 (#11016), "Handle yaml frontmatter" --- adds a metadata extension to render front matter as a table. <a href="https://code.tokarch.uk/third_party/gitea/commit/0be25e21501ccf8c0f27e2fa87aba00ad304c951">https://code.tokarch.uk/third_party/gitea/commit/0be25e21501ccf8c0f27e2fa87aba00ad304c951</a></p></li>
+<li id="fn-6" role="doc-endnote"><span>[^6]: </span><p>William J. J. Gordon, <em>Synectics: The Development of Creative Capacity</em>, Harper and Row, 1961 --- origin of making the strange familiar and the familiar strange, and of personal, direct, symbolic and fantasy analogy. No hyperlink verified.</p></li>
+<li id="fn-7" role="doc-endnote"><span>[^7]: </span><p>George M. Prince, <em>The Practice of Creativity</em>, Harper and Row, 1970 --- problem as given and as understood, "how to" springboards, excursion, force fit, and itemized response. No hyperlink verified.</p></li>
+<li id="fn-8" role="doc-endnote"><span>[^8]: </span><p>refined-github issue 3325, "Markdown Preview: transpose Frontmatter Table" --- users note the horizontal table reads poorly with many fields and propose a transposed layout. <a href="https://oss.issuehunt.io/r/sindresorhus/refined-github/issues/3325">https://oss.issuehunt.io/r/sindresorhus/refined-github/issues/3325</a></p></li>
+</ol>
+</section>
+</body>
+</html>

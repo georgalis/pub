@@ -4,8 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-table { border-collapse: collapse; }
+table { border-collapse: collapse; display: inline-block; max-width: 100%; overflow-x: auto; }
 th, td { border: 1px solid #999; padding: 0.3em 0.6em; }
+th[scope="row"] { text-align: left; }
+th[scope="row"], th[scope="row"] ~ td { vertical-align: top; }
+th[scope="row"] ~ td { overflow-wrap: anywhere; }
+td pre { white-space: pre-wrap; width: auto; margin: 0; }
+th[scope="row"] ~ td pre > code { display: flex; flex-direction: column; }
+th[scope="row"] ~ td pre > code > span { padding-left: calc(var(--indent, 0) * 1ch); text-indent: calc(var(--indent, 0) * -1ch); }
 section[role="doc-endnotes"] ol { list-style: none; padding-left: 0; }
 li[role="doc-endnote"] > p:first-of-type { display: inline; margin: 0; }
 </style>
@@ -13,8 +19,8 @@ li[role="doc-endnote"] > p:first-of-type { display: inline; margin: 0; }
 <link rel="stylesheet" href="./default.css">
 </head>
 <body>
-<h1 id="markdownsh">markdown.sh</h1>
-<p>A GitHub-flavored Markdown renderer in bash and awk. Markdown stays the master format: the same file reads correctly on GitHub and, rendered by <code>markdown.sh</code>, as standalone HTML on a static host. This document is the feature reference, the command reference, and the regression corpus at once; every case below is rendered live, so the page you are reading is also its own test output.</p>
+<h1 id="markdown">markdown</h1>
+<p>A GitHub-flavored Markdown renderer in bash and awk, defined as the <code>markdown</code> function by <code>markdown.fn.bash</code>. Markdown stays the master format: the same file reads correctly on GitHub and, rendered by <code>markdown</code>, as standalone HTML on a static host. This document is the feature reference, the command reference, and the regression corpus at once; every case below is rendered live, so the page you are reading is also its own test output.</p>
 <h2 id="contents">Contents</h2>
 <nav>
 <ul>
@@ -77,32 +83,39 @@ li[role="doc-endnote"] > p:first-of-type { display: inline; margin: 0; }
 <li><a href="#t51-contents-default-window">T51 Contents default window</a></li>
 <li><a href="#t52-contents-with-nothing-to-index">T52 Contents with nothing to index</a></li>
 <li><a href="#t53-front-matter">T53 Front matter</a></li>
-<li><a href="#t54-metadata-block">T54 Metadata block</a></li>
+<li><a href="#t54-key-lines-are-content">T54 Key lines are content</a></li>
 <li><a href="#t55-single-colon-line-is-content">T55 Single colon line is content</a></li>
 <li><a href="#t56-opening-rule-is-not-front-matter">T56 Opening rule is not front matter</a></li>
+<li><a href="#t57-front-matter-nested-and-block-values">T57 Front matter nested and block values</a></li>
+<li><a href="#t58-front-matter-quoting-and-comments">T58 Front matter quoting and comments</a></li>
+<li><a href="#t59-unclosed-front-matter-is-markdown">T59 Unclosed front matter is markdown</a></li>
+<li><a href="#t60-a-stray-line-makes-front-matter-markdown">T60 A stray line makes front matter markdown</a></li>
+<li><a href="#t61-a-repeated-key-makes-front-matter-markdown">T61 A repeated key makes front matter markdown</a></li>
 </ul></li>
 <li><a href="#source">Source</a></li>
 </ul>
 </nav>
 <hr />
 <h2 id="usage">Usage</h2>
-<pre><code>usage: markdown.sh input.md        render to input.md.html, print its realpath
-       markdown.sh -f input.md     print the HTML fragment to stdout (- reads stdin)
-       markdown.sh -H              print markdown-help.md (usage, features, corpus)
-       markdown.sh -c [corpus.md]  run the regression corpus (default: built in)
-       markdown.sh -h              print this usage
+<pre><code>usage: markdown input.md        render to input.md.html, print its realpath
+       markdown -f input.md     print the HTML fragment to stdout (- reads stdin)
+       markdown -H              print markdown-help.md (usage, features, corpus)
+       markdown -c [corpus.md]  run the regression corpus (default: built in)
+       markdown -h              print this usage
 </code></pre>
 <ul>
-<li><code>markdown.sh input.md</code> writes <code>input.md.html</code> beside the source and prints its realpath. <code>README.md</code> writes <code>index.html</code> instead, the directory index a static host serves for a bare request.</li>
+<li><code>markdown</code> is defined by sourcing <code>markdown.fn.bash</code> (<code>. ./markdown.fn.bash</code>); <code>make install</code> places it, with this document, <code>default.css</code> and <code>SKILL.md</code>, under <code>$PREFIX/share/markdown/</code>, where <code>$PREFIX</code> is <code>$HOME</code> for an ordinary user and <code>/usr/local</code> for root, and the wrapper <code>markdown.sh</code> in <code>$PREFIX/sub</code>, the directory for batch scripts. The wrapper takes the same arguments and runs the function in its own process, for a caller without the function in its environment (an editor hook, cron, make) or a user who would rather not export it; <code>markdown.sh input.md</code> and <code>markdown input.md</code> do the same thing.</li>
+<li><code>markdown input.md</code> writes <code>input.md.html</code> beside the source and prints its realpath. <code>README.md</code> writes <code>index.html</code> instead, the directory index a static host serves for a bare request.</li>
 <li><code>-f</code> prints the body fragment with no document envelope, for embedding, pipelines, and authoring corpus cases.</li>
-<li><code>-H</code> prints this document. <code>markdown.sh -H &gt; markdown-help.md &amp;&amp; markdown.sh markdown-help.md</code> renders it.</li>
+<li><code>-H</code> prints this document. <code>markdown -H &gt; markdown-help.md &amp;&amp; markdown markdown-help.md</code> renders it.</li>
 <li><code>-c</code> extracts every case from the corpus, renders its source, and compares the result with its expected HTML; it also confirms the live copy matches the source. Exit status is 1 on any failure.</li>
 <li>Input paths are limited to <code>[A-Za-z0-9,._/-]</code> and must end in <code>.md</code>.</li>
 </ul>
 <h2 id="output">Output</h2>
 <ul>
-<li>The page is a complete HTML document: <code>&lt;meta charset="utf-8"&gt;</code>, a viewport line, and stylesheets <code>/default.css</code> (site baseline) then <code>./default.css</code> (local override). Small table and footnote defaults precede them as element selectors, so either stylesheet overrides without <code>!important</code>.</li>
-<li>No classes or divisions are emitted, apart from <code>class="language-x"</code> on fenced code with an info string and the DPUB-ARIA roles on footnotes. Style hooks are native elements.</li>
+<li>The page is a complete HTML document: <code>&lt;meta charset="utf-8"&gt;</code>, a viewport line, any head elements from front matter, and stylesheets <code>/default.css</code> (site baseline) then <code>./default.css</code> (local override). Small table and footnote defaults precede them as element selectors, so either stylesheet overrides without <code>!important</code>; a table never widens the page beyond the body, scrolling inside its own box instead.</li>
+<li>Front matter is shown and consumed when well formed: <code>---</code> on the first line, a closing <code>---</code> or <code>...</code>, and between them only <code>key: value</code> lines, indented or <code>- </code> lines under a key, column-0 <code>#</code> comments, and blanks, with no key repeated. The body opens on a two-column table, one row per key; <code>title</code> (else <code>name</code>) becomes <code>&lt;title&gt;</code> and every other flat key a <code>&lt;meta name&gt;</code>. Any other block renders as markdown, as written. Head elements are outside the fragment, so <code>-f</code> and the corpus show the table only.</li>
+<li>No classes or divisions are emitted, apart from <code>class="language-x"</code> on fenced code with an info string and the DPUB-ARIA roles on footnotes. Style hooks are native elements. Front matter adds three: <code>scope="row"</code> on each key, a bare <code>&lt;span&gt;</code> around a value with no spaces (<code>default.css</code> breaks it mid-word), and, in a nested or block value, one <code>&lt;span&gt;</code> per source line, an indented line carrying its leading-space count as <code>style="--indent: n"</code> (<code>default.css</code> hangs its wrapped text 6 characters in from where the line begins). Unstyled, a nested value reads exactly as its source; styled, a selection of it copies exactly as its source.</li>
 <li>The output carries the source timestamp (<code>touch -r</code>). It is written to a temporary file and moved into place, so a failed render never leaves a truncated page.</li>
 <li>Markdown passes through as bytes; UTF-8 is untouched.</li>
 </ul>
@@ -117,32 +130,32 @@ li[role="doc-endnote"] > p:first-of-type { display: inline; margin: 0; }
 <tr><td>Tables</td><td>GFM pipe tables, optional outer pipes, alignment as <code>align=</code>, escaped pipes</td></tr>
 <tr><td>Inline</td><td>emphasis and strong by the CommonMark delimiter rules, strikethrough, code spans of any backtick length, backslash escapes, hard breaks, inline and reference links, images, autolinks and bare URLs, raw HTML, entities</td></tr>
 <tr><td>Headings</td><td>GitHub slug ids with <code>-1</code>, <code>-2</code> de-duplication, or an explicit <code>{#custom-id}</code></td></tr>
-<tr><td>Extensions</td><td>footnotes in source form, <code>{#id}</code> inline anchors, local <code>.md</code> link rewriting, contents directive, front matter and metadata skip</td></tr>
+<tr><td>Extensions</td><td>footnotes in source form, <code>{#id}</code> inline anchors, local <code>.md</code> link rewriting, contents directive, front matter as head elements and table</td></tr>
 </tbody>
 </table>
 <h2 id="divergences-from-github">Divergences from GitHub</h2>
 <p>Deliberate:</p>
 <table>
 <thead>
-<tr><th>Feature</th><th>GitHub</th><th>markdown.sh</th></tr>
+<tr><th>Feature</th><th>GitHub</th><th>markdown</th></tr>
 </thead>
 <tbody>
 <tr><td>Footnotes</td><td>superscript numbers in citation order, back links</td><td><code>[^label]</code> source text in definition order, no back links; a definition also interrupts a paragraph, so consecutive definitions need no blank lines</td></tr>
 <tr><td><code>{#id}</code></td><td>literal text</td><td>heading id, or a zero-width anchor in running text</td></tr>
 <tr><td><code>./x.md</code>, <code>../x.md</code> links</td><td>followed as written</td><td>rewritten to <code>x.md.html</code>; a <code>README.md</code> target becomes its directory</td></tr>
 <tr><td><code>&lt;!--contents--&gt;</code></td><td>invisible comment</td><td>table of contents, with optional heading and closing rule</td></tr>
-<tr><td>Front matter</td><td>rendered as a table</td><td>skipped; a leading block of two or more <code>Key: value</code> lines is skipped too</td></tr>
+<tr><td>Front matter</td><td>rendered as a table, keys across the top, nested values as nested tables</td><td>rendered as a two-column table, keys down the left, nested and block values verbatim; flat values also become <code>&lt;title&gt;</code> and <code>&lt;meta&gt;</code>; a block that is not well formed renders as markdown</td></tr>
 <tr><td>Raw HTML</td><td>sanitized</td><td>passed through unfiltered</td></tr>
 </tbody>
 </table>
 <p>Not implemented: bare email autolinks, multi-line link reference definitions, percent-encoding of spaces in link targets, HTML blocks of CommonMark types 3 to 5 (processing instructions, declarations, CDATA), GitHub alerts (<code>&gt; [!NOTE]</code>), math, and emoji shortcodes. Tab expansion inside list items is approximate, and UTF-8 punctuation is kept in heading slugs where GitHub drops it.</p>
 <h2 id="regression-corpus">Regression corpus</h2>
-<p>Each case below has three parts: its markdown source, the HTML fragment <code>markdown.sh -f</code> must produce for it, and the same source rendered live in this document. Three HTML comments tie them together and pass into the rendered page, so any piece of the output can be traced to its case by T-number:</p>
+<p>Each case below has three parts: its markdown source, the HTML fragment <code>markdown -f</code> must produce for it, and the same source rendered live in this document. Three HTML comments tie them together and pass into the rendered page, so any piece of the output can be traced to its case by T-number:</p>
 <ul>
 <li><code>&lt;!--case T07 name--&gt;</code> opens a case; <code>nolive</code> after the name marks a case that depends on its position in a document (front matter, contents) and is tested but not rendered in place.</li>
 <li><code>&lt;!--live T07--&gt;</code> and <code>&lt;!--end T07--&gt;</code> enclose the live copy. In the rendered HTML, everything between them is that case's output.</li>
 </ul>
-<p>To add a case, write its source in a scratch file, run <code>markdown.sh -f scratch.md</code>, check the result against GitHub's rendering or the GFM spec, and add the three parts under a new number. <code>markdown.sh -c</code> then holds every later change to it. A corpus kept outside the script runs with <code>markdown.sh -c file.md</code>.</p>
+<p>To add a case, write its source in a scratch file, run <code>markdown -f scratch.md</code>, check the result against GitHub's rendering or the GFM spec, and add the three parts under a new number. <code>markdown -c</code> (or <code>make test</code>) then holds every later change to it. A corpus kept outside the function runs with <code>markdown -c file.md</code>.</p>
 <p>Case T11 and case T37 depend on trailing spaces in their source; an editor that strips trailing whitespace will break them.</p>
 <h3 id="t01-paragraph-with-leading-indent">T01 Paragraph with leading indent</h3>
 <!--case T01 paragraph-indent-->
@@ -1274,7 +1287,7 @@ continued lazily.&lt;/p&gt;
 <p>Not rendered live: this case depends on its position in a document.</p>
 <h3 id="t53-front-matter">T53 Front matter</h3>
 <!--case T53 front-matter nolive-->
-<p>A leading <code>---</code> block whose first line reads as <code>key: value</code> is skipped.</p>
+<p>Well-formed front matter opens the body on a two-column table, one row per key, the key as a row header. Flat values also fill the head, outside the fragment: <code>title</code> (else <code>name</code>) as <code>&lt;title&gt;</code>, every other key as <code>&lt;meta name&gt;</code>.</p>
 <p>Source:</p>
 <pre><code class="language-markdown">---
 title: x
@@ -1283,12 +1296,18 @@ date: y
 Body.
 </code></pre>
 <p>Expected:</p>
-<pre><code class="language-html">&lt;p&gt;Body.&lt;/p&gt;
+<pre><code class="language-html">&lt;table&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;title&lt;/th&gt;&lt;td&gt;&lt;span&gt;x&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;date&lt;/th&gt;&lt;td&gt;&lt;span&gt;y&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Body.&lt;/p&gt;
 </code></pre>
 <p>Not rendered live: this case depends on its position in a document.</p>
-<h3 id="t54-metadata-block">T54 Metadata block</h3>
-<!--case T54 metadata-block nolive-->
-<p>A leading block of two or more <code>Key: value</code> lines is skipped.</p>
+<h3 id="t54-key-lines-are-content">T54 Key lines are content</h3>
+<!--case T54 key-lines-are-content nolive-->
+<p>Leading <code>Key: value</code> lines without a <code>---</code> fence are ordinary markdown, as on GitHub.</p>
 <p>Source:</p>
 <pre><code class="language-markdown">Title: Doc
 Author: Me
@@ -1296,7 +1315,9 @@ Author: Me
 Body.
 </code></pre>
 <p>Expected:</p>
-<pre><code class="language-html">&lt;p&gt;Body.&lt;/p&gt;
+<pre><code class="language-html">&lt;p&gt;Title: Doc
+Author: Me&lt;/p&gt;
+&lt;p&gt;Body.&lt;/p&gt;
 </code></pre>
 <p>Not rendered live: this case depends on its position in a document.</p>
 <h3 id="t55-single-colon-line-is-content">T55 Single colon line is content</h3>
@@ -1324,9 +1345,116 @@ Not front matter.
 &lt;p&gt;Not front matter.&lt;/p&gt;
 </code></pre>
 <p>Not rendered live: this case depends on its position in a document.</p>
+<h3 id="t57-front-matter-nested-and-block-values">T57 Front matter nested and block values</h3>
+<!--case T57 front-matter-nested nolive-->
+<p>A nested value, a sequence, or a block scalar is shown verbatim in a <code>pre</code> inside its cell. A block scalar also folds to one line for its <code>&lt;meta&gt;</code>; a nested value has none.</p>
+<p>Source:</p>
+<pre><code class="language-markdown">---
+name: x
+metadata:
+  k: v
+tags:
+- a
+- b
+description: &gt;
+  folded
+  text
+---
+Body.
+</code></pre>
+<p>Expected:</p>
+<pre><code class="language-html">&lt;table&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;name&lt;/th&gt;&lt;td&gt;&lt;span&gt;x&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;metadata&lt;/th&gt;&lt;td&gt;&lt;pre&gt;&lt;code&gt;&lt;span style="--indent: 2"&gt;  k: v&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;tags&lt;/th&gt;&lt;td&gt;&lt;pre&gt;&lt;code&gt;&lt;span&gt;- a&lt;/span&gt;
+&lt;span&gt;- b&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;description&lt;/th&gt;&lt;td&gt;&lt;pre&gt;&lt;code&gt;&lt;span&gt;&amp;gt;&lt;/span&gt;
+&lt;span style="--indent: 2"&gt;  folded&lt;/span&gt;
+&lt;span style="--indent: 2"&gt;  text&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Body.&lt;/p&gt;
+</code></pre>
+<p>Not rendered live: this case depends on its position in a document.</p>
+<h3 id="t58-front-matter-quoting-and-comments">T58 Front matter quoting and comments</h3>
+<!--case T58 front-matter-quoting nolive-->
+<p>Quotes are removed from flat values, <code>\"</code> and a doubled apostrophe unescaped, values escaped as plain text, and comments dropped.</p>
+<p>Source:</p>
+<pre><code class="language-markdown">---
+# comment line
+title: "Two ways: \"native\" &amp; &lt;html&gt;"
+note: 'it''s'
+tag: x # trailing comment
+empty:
+---
+Body.
+</code></pre>
+<p>Expected:</p>
+<pre><code class="language-html">&lt;table&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;title&lt;/th&gt;&lt;td&gt;Two ways: "native" &amp;amp; &amp;lt;html&amp;gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;note&lt;/th&gt;&lt;td&gt;&lt;span&gt;it's&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;tag&lt;/th&gt;&lt;td&gt;&lt;span&gt;x&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;th scope="row"&gt;empty&lt;/th&gt;&lt;td&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Body.&lt;/p&gt;
+</code></pre>
+<p>Not rendered live: this case depends on its position in a document.</p>
+<h3 id="t59-unclosed-front-matter-is-markdown">T59 Unclosed front matter is markdown</h3>
+<!--case T59 front-matter-unterminated nolive-->
+<p>A block with no closing <code>---</code> or <code>...</code> is not front matter; it renders as written.</p>
+<p>Source:</p>
+<pre><code class="language-markdown">---
+Note: x
+
+# Heading
+</code></pre>
+<p>Expected:</p>
+<pre><code class="language-html">&lt;hr /&gt;
+&lt;p&gt;Note: x&lt;/p&gt;
+&lt;h1 id="heading"&gt;Heading&lt;/h1&gt;
+</code></pre>
+<p>Not rendered live: this case depends on its position in a document.</p>
+<h3 id="t60-a-stray-line-makes-front-matter-markdown">T60 A stray line makes front matter markdown</h3>
+<!--case T60 front-matter-stray-line nolive-->
+<p>A line that is neither a key, an indented continuation, a comment, nor blank means the block is not front matter, so a later rule cannot capture the text before it.</p>
+<p>Source:</p>
+<pre><code class="language-markdown">---
+Warning: read first
+
+Body.
+---
+More.
+</code></pre>
+<p>Expected:</p>
+<pre><code class="language-html">&lt;hr /&gt;
+&lt;p&gt;Warning: read first&lt;/p&gt;
+&lt;h2 id="body"&gt;Body.&lt;/h2&gt;
+&lt;p&gt;More.&lt;/p&gt;
+</code></pre>
+<p>Not rendered live: this case depends on its position in a document.</p>
+<h3 id="t61-a-repeated-key-makes-front-matter-markdown">T61 A repeated key makes front matter markdown</h3>
+<!--case T61 front-matter-repeated-key nolive-->
+<p>A key may appear once; a block that repeats one is not front matter and renders as written.</p>
+<p>Source:</p>
+<pre><code class="language-markdown">---
+a: 1
+a: 2
+---
+Body.
+</code></pre>
+<p>Expected:</p>
+<pre><code class="language-html">&lt;hr /&gt;
+&lt;h2 id="a-1-a-2"&gt;a: 1
+a: 2&lt;/h2&gt;
+&lt;p&gt;Body.&lt;/p&gt;
+</code></pre>
+<p>Not rendered live: this case depends on its position in a document.</p>
 <h2 id="source">Source</h2>
 <p>Functional source of this rewrite, whose behavior it preserves: <a href="https://github.com/georgalis/pub/blob/f3839048129555e0a624f3f807cad720ece74dff/sub/markdown.sh">georgalis/pub sub/markdown.sh at f3839048</a>, itself descended from knazarov/markdown.awk (BSD License).</p>
-<p>markdown.sh revision: org 6ac19d83 20261003 172747 PDT Sat --- container model rewrite, help corpus</p>
+<p>markdown revision: rev 6b0704f0 20261125 075528 PST Wed; org 6ac19d83 20261003 172747 PDT Sat</p>
 <p><a href="https://github.com/georgalis/pub/tree/main/src/markdown">https://github.com/georgalis/pub/tree/main/src/markdown</a></p>
 <section id="footnotes" role="doc-endnotes">
 <hr />

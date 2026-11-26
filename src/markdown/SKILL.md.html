@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>markdown</title>
+<meta name="description" content="Markdown authoring for documents read two ways: rendered natively (e.g. GitHub) and converted to HTML for static hosting.">
+<style>
+table { border-collapse: collapse; display: inline-block; max-width: 100%; overflow-x: auto; }
+th, td { border: 1px solid #999; padding: 0.3em 0.6em; }
+th[scope="row"] { text-align: left; }
+th[scope="row"], th[scope="row"] ~ td { vertical-align: top; }
+th[scope="row"] ~ td { overflow-wrap: anywhere; }
+td pre { white-space: pre-wrap; width: auto; margin: 0; }
+th[scope="row"] ~ td pre > code { display: flex; flex-direction: column; }
+th[scope="row"] ~ td pre > code > span { padding-left: calc(var(--indent, 0) * 1ch); text-indent: calc(var(--indent, 0) * -1ch); }
+section[role="doc-endnotes"] ol { list-style: none; padding-left: 0; }
+li[role="doc-endnote"] > p:first-of-type { display: inline; margin: 0; }
+</style>
+<link rel="stylesheet" href="/default.css">
+<link rel="stylesheet" href="./default.css">
+</head>
+<body>
+<table>
+<tbody>
+<tr><th scope="row">name</th><td><span>markdown</span></td></tr>
+<tr><th scope="row">description</th><td>Markdown authoring for documents read two ways: rendered natively (e.g. GitHub) and converted to HTML for static hosting.</td></tr>
+</tbody>
+</table>
+<h1 id="markdown">Markdown</h1>
+<p><em>(c) 2026 George Georgalis <a href="mailto:george@iuxta.com">george@iuxta.com</a> Unlimited use with attribution.</em></p>
+<!-- 6b070079 20261125 073625 PST Wed attribution line parameterized for public use; packaged with markdown.fn.bash -->
+<p>This skill is the foundation of markdown authoring where the same file
+is read two ways: natively, and converted to HTML for static hosting.
+The convention below was chosen for its simplicity and is kept simple
+on purpose --- it does not depend on knowing anything about how either
+renderer works.</p>
+<h2 id="standards">Standards</h2>
+<p>Local links, the whole rule: every link to something in the local
+directory tree --- a file or another directory --- is written with a
+leading <code>./</code> for the current directory, or one or more <code>../</code> for each
+directory up. Never write a local relative link bare. <code>./notes.md</code>,
+<code>./dir/notes.md</code>, <code>../</code>, <code>../../</code>, <code>../sibling/</code> are all correctly
+formed; <code>notes.md</code> with no prefix is not, regardless of what it
+happens to render correctly as in any one viewer. Apply this
+uniformly, not case by case --- the convention's value is in never
+having to ask, per link, whether this particular one needs it.</p>
+<p>Link a directory's own title text to its own path --- an enclosing
+catalog, a sibling section, a parent index, or the current document's
+own title, all the same way:</p>
+<pre><code>[{enclosing catalog}](../../)
+[{markdown title}](./)
+</code></pre>
+<p>The link exists for the reader's convenience: a title linked to its
+own directory can be bookmarked as it stands, so the saved bookmark
+carries the page's title rather than a bare path. That is the whole
+reason the target is the directory itself at every level of the
+hierarchy, including the document's own --- the title is what a reader
+wants to see again in their bookmarks, not the filename that produced
+it.</p>
+<p>Breadcrumb title: when a document's place in a
+known enclosing hierarchy is worth showing, its title is expressed as
+a short stack of headings, one per ancestor, in descending heading
+level toward the document's own (so the document's own title is the
+most prominent, <code>#</code>, and sits last):</p>
+<pre><code>### {subject class}
+## [{enclosing catalog}](../../)
+# [{markdown title}](./)
+</code></pre>
+<p>How many ancestor levels to show, and whether the outermost one is
+linked or left bare, is a free choice matched to where the document
+actually sits --- there is no fixed depth. What is fixed is the
+direction: shallower heading levels for more distant ancestors,
+deepest (<code>#</code>) for the document itself, and any level that is linked
+follows the local-link rule above. A document with no known enclosing
+hierarchy, or for which showing one adds nothing, uses a single <code>#</code>
+title and nothing more; the breadcrumb form is available, not
+required.</p>
+<p>Cases to avoid: a bare relative link with no <code>./</code> or <code>../</code> prefix;
+inconsistency within one document, where some local links carry the
+prefix and others don't.</p>
+<h2 id="readmemd-is-a-genre-other-markdown-documents-are-not">README.md is a genre; other markdown documents are not</h2>
+<p>A <code>README.md</code> in a directory of files serves a fixed office: brief
+catalog and index of that directory's contents, presenting the files
+in the order that unfolds their utility, each with a short statement
+of its content or purpose. Because the office is fixed, the structure
+is fixed. In order:</p>
+<ol>
+<li><strong>Title</strong> --- required; either a plain <code>#</code> heading, or the
+breadcrumb-stack form above when the enclosing hierarchy is
+known and worth showing.</li>
+<li>Introductory statement --- optional; a sentence or two of framing
+before the list, when the directory's contents are not
+self-explanatory from titles alone.</li>
+<li><strong>Copyright / attribution line</strong> --- required <code>_(c) {year} {author} &lt;{contact}&gt; {terms}_</code>, filled with the author's own
+standing attribution for original material; where none is known,
+ask for it rather than invent one.</li>
+<li>Contextual material --- optional; whatever a reader needs before
+the list makes sense (a genealogy, a relationship between files,
+a caveat about provenance).</li>
+<li><strong>The list</strong> --- required, and literally a markdown list (<code>-</code> or
+numbered), not prose paragraphs under headings. Each item names
+one file, links it under the local-link rule above, and states
+its content or purpose in one clause (may be extended by request).
+Order the items by utility --- the order a reader would want to
+encounter them in --- not alphabetically and not by file type.</li>
+<li>Quick-reference material --- optional; commands, a table, a
+pointer to where fuller documentation lives.</li>
+<li>Closing coda --- optional: most README files are
+modest by nature, a list of files and what each is for, and are
+complete at the end of the list or the quick reference. A coda
+functions as closure for the reader--- reserve it for the catalog
+contents add up to something the list itself couldn't say, and
+when that is genuinely the case, title the section by what it
+says rather than by the fact that it comes last (<code>## Notes</code>,
+<code>## Closing</code>).</li>
+</ol>
+<p>Only 1, 3, and 5 are required; the rest appear as the directory's
+contents actually warrant. Grouping the list under <code>##</code> subheadings
+(by category, by genealogy) is compatible with this shape as long as
+the items within each group remain a literal list, not a run of bolded
+paragraph-openers standing in for one --- the latter reads as prose
+wearing a list's furniture and does not scan the way a list does.</p>
+<p>Every other markdown document --- an essay, a manual, a set of build
+notes, a glossary --- is unconstrained by the README office template; its structure
+is whatever the document's purpose calls for. What is not optional for
+these is internal consistency across documents of the same kind: a
+<code>glossary.md</code> should look like other <code>glossary.md</code> files this corpus
+has produced --- same section order, same entry format, same
+front-matter convention if any --- even though nothing external
+requires a glossary to look any particular way. The convention is
+self-imposed and self-referential, established by precedent within the
+corpus rather than by a rule stated here; when writing a document of a
+kind that already has instances, read one before authoring the next,
+and match it. When the kind is new, the document sets the precedent
+the next instance of its kind will be held to.</p>
+</body>
+</html>

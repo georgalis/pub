@@ -1,29 +1,31 @@
-# markdown.sh
+# markdown
 
-A GitHub-flavored Markdown renderer in bash and awk. Markdown stays the master format: the same file reads correctly on GitHub and, rendered by `markdown.sh`, as standalone HTML on a static host. This document is the feature reference, the command reference, and the regression corpus at once; every case below is rendered live, so the page you are reading is also its own test output.
+A GitHub-flavored Markdown renderer in bash and awk, defined as the `markdown` function by `markdown.fn.bash`. Markdown stays the master format: the same file reads correctly on GitHub and, rendered by `markdown`, as standalone HTML on a static host. This document is the feature reference, the command reference, and the regression corpus at once; every case below is rendered live, so the page you are reading is also its own test output.
 
 <!--contents 2 3 pre="## Contents" post="---"-->
 
 ## Usage
 
 ```
-usage: markdown.sh input.md        render to input.md.html, print its realpath
-       markdown.sh -f input.md     print the HTML fragment to stdout (- reads stdin)
-       markdown.sh -H              print markdown-help.md (usage, features, corpus)
-       markdown.sh -c [corpus.md]  run the regression corpus (default: built in)
-       markdown.sh -h              print this usage
+usage: markdown input.md        render to input.md.html, print its realpath
+       markdown -f input.md     print the HTML fragment to stdout (- reads stdin)
+       markdown -H              print markdown-help.md (usage, features, corpus)
+       markdown -c [corpus.md]  run the regression corpus (default: built in)
+       markdown -h              print this usage
 ```
 
-- `markdown.sh input.md` writes `input.md.html` beside the source and prints its realpath. `README.md` writes `index.html` instead, the directory index a static host serves for a bare request.
+- `markdown` is defined by sourcing `markdown.fn.bash` (`. ./markdown.fn.bash`); `make install` places it, with this document, `default.css` and `SKILL.md`, under `$PREFIX/share/markdown/`, where `$PREFIX` is `$HOME` for an ordinary user and `/usr/local` for root, and the wrapper `markdown.sh` in `$PREFIX/sub`, the directory for batch scripts. The wrapper takes the same arguments and runs the function in its own process, for a caller without the function in its environment (an editor hook, cron, make) or a user who would rather not export it; `markdown.sh input.md` and `markdown input.md` do the same thing.
+- `markdown input.md` writes `input.md.html` beside the source and prints its realpath. `README.md` writes `index.html` instead, the directory index a static host serves for a bare request.
 - `-f` prints the body fragment with no document envelope, for embedding, pipelines, and authoring corpus cases.
-- `-H` prints this document. `markdown.sh -H > markdown-help.md && markdown.sh markdown-help.md` renders it.
+- `-H` prints this document. `markdown -H > markdown-help.md && markdown markdown-help.md` renders it.
 - `-c` extracts every case from the corpus, renders its source, and compares the result with its expected HTML; it also confirms the live copy matches the source. Exit status is 1 on any failure.
 - Input paths are limited to `[A-Za-z0-9,._/-]` and must end in `.md`.
 
 ## Output
 
-- The page is a complete HTML document: `<meta charset="utf-8">`, a viewport line, and stylesheets `/default.css` (site baseline) then `./default.css` (local override). Small table and footnote defaults precede them as element selectors, so either stylesheet overrides without `!important`.
-- No classes or divisions are emitted, apart from `class="language-x"` on fenced code with an info string and the DPUB-ARIA roles on footnotes. Style hooks are native elements.
+- The page is a complete HTML document: `<meta charset="utf-8">`, a viewport line, any head elements from front matter, and stylesheets `/default.css` (site baseline) then `./default.css` (local override). Small table and footnote defaults precede them as element selectors, so either stylesheet overrides without `!important`; a table never widens the page beyond the body, scrolling inside its own box instead.
+- Front matter is shown and consumed when well formed: `---` on the first line, a closing `---` or `...`, and between them only `key: value` lines, indented or `- ` lines under a key, column-0 `#` comments, and blanks, with no key repeated. The body opens on a two-column table, one row per key; `title` (else `name`) becomes `<title>` and every other flat key a `<meta name>`. Any other block renders as markdown, as written. Head elements are outside the fragment, so `-f` and the corpus show the table only.
+- No classes or divisions are emitted, apart from `class="language-x"` on fenced code with an info string and the DPUB-ARIA roles on footnotes. Style hooks are native elements. Front matter adds three: `scope="row"` on each key, a bare `<span>` around a value with no spaces (`default.css` breaks it mid-word), and, in a nested or block value, one `<span>` per source line, an indented line carrying its leading-space count as `style="--indent: n"` (`default.css` hangs its wrapped text 6 characters in from where the line begins). Unstyled, a nested value reads exactly as its source; styled, a selection of it copies exactly as its source.
 - The output carries the source timestamp (`touch -r`). It is written to a temporary file and moved into place, so a failed render never leaves a truncated page.
 - Markdown passes through as bytes; UTF-8 is untouched.
 
@@ -36,31 +38,31 @@ usage: markdown.sh input.md        render to input.md.html, print its realpath
 | Tables | GFM pipe tables, optional outer pipes, alignment as `align=`, escaped pipes |
 | Inline | emphasis and strong by the CommonMark delimiter rules, strikethrough, code spans of any backtick length, backslash escapes, hard breaks, inline and reference links, images, autolinks and bare URLs, raw HTML, entities |
 | Headings | GitHub slug ids with `-1`, `-2` de-duplication, or an explicit `{#custom-id}` |
-| Extensions | footnotes in source form, `{#id}` inline anchors, local `.md` link rewriting, contents directive, front matter and metadata skip |
+| Extensions | footnotes in source form, `{#id}` inline anchors, local `.md` link rewriting, contents directive, front matter as head elements and table |
 
 ## Divergences from GitHub
 
 Deliberate:
 
-| Feature | GitHub | markdown.sh |
+| Feature | GitHub | markdown |
 |---|---|---|
 | Footnotes | superscript numbers in citation order, back links | `[^label]` source text in definition order, no back links; a definition also interrupts a paragraph, so consecutive definitions need no blank lines |
 | `{#id}` | literal text | heading id, or a zero-width anchor in running text |
 | `./x.md`, `../x.md` links | followed as written | rewritten to `x.md.html`; a `README.md` target becomes its directory |
 | `<!--contents-->` | invisible comment | table of contents, with optional heading and closing rule |
-| Front matter | rendered as a table | skipped; a leading block of two or more `Key: value` lines is skipped too |
+| Front matter | rendered as a table, keys across the top, nested values as nested tables | rendered as a two-column table, keys down the left, nested and block values verbatim; flat values also become `<title>` and `<meta>`; a block that is not well formed renders as markdown |
 | Raw HTML | sanitized | passed through unfiltered |
 
 Not implemented: bare email autolinks, multi-line link reference definitions, percent-encoding of spaces in link targets, HTML blocks of CommonMark types 3 to 5 (processing instructions, declarations, CDATA), GitHub alerts (`> [!NOTE]`), math, and emoji shortcodes. Tab expansion inside list items is approximate, and UTF-8 punctuation is kept in heading slugs where GitHub drops it.
 
 ## Regression corpus
 
-Each case below has three parts: its markdown source, the HTML fragment `markdown.sh -f` must produce for it, and the same source rendered live in this document. Three HTML comments tie them together and pass into the rendered page, so any piece of the output can be traced to its case by T-number:
+Each case below has three parts: its markdown source, the HTML fragment `markdown -f` must produce for it, and the same source rendered live in this document. Three HTML comments tie them together and pass into the rendered page, so any piece of the output can be traced to its case by T-number:
 
 - `<!--case T07 name-->` opens a case; `nolive` after the name marks a case that depends on its position in a document (front matter, contents) and is tested but not rendered in place.
 - `<!--live T07-->` and `<!--end T07-->` enclose the live copy. In the rendered HTML, everything between them is that case's output.
 
-To add a case, write its source in a scratch file, run `markdown.sh -f scratch.md`, check the result against GitHub's rendering or the GFM spec, and add the three parts under a new number. `markdown.sh -c` then holds every later change to it. A corpus kept outside the script runs with `markdown.sh -c file.md`.
+To add a case, write its source in a scratch file, run `markdown -f scratch.md`, check the result against GitHub's rendering or the GFM spec, and add the three parts under a new number. `markdown -c` (or `make test`) then holds every later change to it. A corpus kept outside the function runs with `markdown -c file.md`.
 
 Case T11 and case T37 depend on trailing spaces in their source; an editor that strips trailing whitespace will break them.
 
@@ -1864,7 +1866,7 @@ Not rendered live: this case depends on its position in a document.
 
 <!--case T53 front-matter nolive-->
 
-A leading `---` block whose first line reads as `key: value` is skipped.
+Well-formed front matter opens the body on a two-column table, one row per key, the key as a row header. Flat values also fill the head, outside the fragment: `title` (else `name`) as `<title>`, every other key as `<meta name>`.
 
 Source:
 
@@ -1879,17 +1881,23 @@ Body.
 Expected:
 
 ```html
+<table>
+<tbody>
+<tr><th scope="row">title</th><td><span>x</span></td></tr>
+<tr><th scope="row">date</th><td><span>y</span></td></tr>
+</tbody>
+</table>
 <p>Body.</p>
 ```
 
 Not rendered live: this case depends on its position in a document.
 
 
-### T54 Metadata block
+### T54 Key lines are content
 
-<!--case T54 metadata-block nolive-->
+<!--case T54 key-lines-are-content nolive-->
 
-A leading block of two or more `Key: value` lines is skipped.
+Leading `Key: value` lines without a `---` fence are ordinary markdown, as on GitHub.
 
 Source:
 
@@ -1903,6 +1911,8 @@ Body.
 Expected:
 
 ```html
+<p>Title: Doc
+Author: Me</p>
 <p>Body.</p>
 ```
 
@@ -1956,10 +1966,172 @@ Expected:
 Not rendered live: this case depends on its position in a document.
 
 
+### T57 Front matter nested and block values
+
+<!--case T57 front-matter-nested nolive-->
+
+A nested value, a sequence, or a block scalar is shown verbatim in a `pre` inside its cell. A block scalar also folds to one line for its `<meta>`; a nested value has none.
+
+Source:
+
+```markdown
+---
+name: x
+metadata:
+  k: v
+tags:
+- a
+- b
+description: >
+  folded
+  text
+---
+Body.
+```
+
+Expected:
+
+```html
+<table>
+<tbody>
+<tr><th scope="row">name</th><td><span>x</span></td></tr>
+<tr><th scope="row">metadata</th><td><pre><code><span style="--indent: 2">  k: v</span></code></pre></td></tr>
+<tr><th scope="row">tags</th><td><pre><code><span>- a</span>
+<span>- b</span></code></pre></td></tr>
+<tr><th scope="row">description</th><td><pre><code><span>&gt;</span>
+<span style="--indent: 2">  folded</span>
+<span style="--indent: 2">  text</span></code></pre></td></tr>
+</tbody>
+</table>
+<p>Body.</p>
+```
+
+Not rendered live: this case depends on its position in a document.
+
+
+### T58 Front matter quoting and comments
+
+<!--case T58 front-matter-quoting nolive-->
+
+Quotes are removed from flat values, `\"` and a doubled apostrophe unescaped, values escaped as plain text, and comments dropped.
+
+Source:
+
+```markdown
+---
+# comment line
+title: "Two ways: \"native\" & <html>"
+note: 'it''s'
+tag: x # trailing comment
+empty:
+---
+Body.
+```
+
+Expected:
+
+```html
+<table>
+<tbody>
+<tr><th scope="row">title</th><td>Two ways: "native" &amp; &lt;html&gt;</td></tr>
+<tr><th scope="row">note</th><td><span>it's</span></td></tr>
+<tr><th scope="row">tag</th><td><span>x</span></td></tr>
+<tr><th scope="row">empty</th><td></td></tr>
+</tbody>
+</table>
+<p>Body.</p>
+```
+
+Not rendered live: this case depends on its position in a document.
+
+
+### T59 Unclosed front matter is markdown
+
+<!--case T59 front-matter-unterminated nolive-->
+
+A block with no closing `---` or `...` is not front matter; it renders as written.
+
+Source:
+
+```markdown
+---
+Note: x
+
+# Heading
+```
+
+Expected:
+
+```html
+<hr />
+<p>Note: x</p>
+<h1 id="heading">Heading</h1>
+```
+
+Not rendered live: this case depends on its position in a document.
+
+
+### T60 A stray line makes front matter markdown
+
+<!--case T60 front-matter-stray-line nolive-->
+
+A line that is neither a key, an indented continuation, a comment, nor blank means the block is not front matter, so a later rule cannot capture the text before it.
+
+Source:
+
+```markdown
+---
+Warning: read first
+
+Body.
+---
+More.
+```
+
+Expected:
+
+```html
+<hr />
+<p>Warning: read first</p>
+<h2 id="body">Body.</h2>
+<p>More.</p>
+```
+
+Not rendered live: this case depends on its position in a document.
+
+
+### T61 A repeated key makes front matter markdown
+
+<!--case T61 front-matter-repeated-key nolive-->
+
+A key may appear once; a block that repeats one is not front matter and renders as written.
+
+Source:
+
+```markdown
+---
+a: 1
+a: 2
+---
+Body.
+```
+
+Expected:
+
+```html
+<hr />
+<h2 id="a-1-a-2">a: 1
+a: 2</h2>
+<p>Body.</p>
+```
+
+Not rendered live: this case depends on its position in a document.
+
+
 ## Source
 
 Functional source of this rewrite, whose behavior it preserves: [georgalis/pub sub/markdown.sh at f3839048](https://github.com/georgalis/pub/blob/f3839048129555e0a624f3f807cad720ece74dff/sub/markdown.sh), itself descended from knazarov/markdown.awk (BSD License).
 
-markdown.sh revision: org 6ac19d83 20261003 172747 PDT Sat --- container model rewrite, help corpus
+markdown revision: rev 6b0704f0 20261125 075528 PST Wed; org 6ac19d83 20261003 172747 PDT Sat
 
 <https://github.com/georgalis/pub/tree/main/src/markdown>

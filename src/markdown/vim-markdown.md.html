@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+table { border-collapse: collapse; display: inline-block; max-width: 100%; overflow-x: auto; }
+th, td { border: 1px solid #999; padding: 0.3em 0.6em; }
+th[scope="row"] { text-align: left; }
+th[scope="row"], th[scope="row"] ~ td { vertical-align: top; }
+th[scope="row"] ~ td { overflow-wrap: anywhere; }
+td pre { white-space: pre-wrap; width: auto; margin: 0; }
+th[scope="row"] ~ td pre > code { display: flex; flex-direction: column; }
+th[scope="row"] ~ td pre > code > span { padding-left: calc(var(--indent, 0) * 1ch); text-indent: calc(var(--indent, 0) * -1ch); }
+section[role="doc-endnotes"] ol { list-style: none; padding-left: 0; }
+li[role="doc-endnote"] > p:first-of-type { display: inline; margin: 0; }
+</style>
+<link rel="stylesheet" href="/default.css">
+<link rel="stylesheet" href="./default.css">
+</head>
+<body>
+<h1 id="vim-render-markdown-on-write">vim: render markdown on write</h1>
+<p><em>(c) 2026 George Georgalis <a href="mailto:george@iuxta.com">george@iuxta.com</a> Unlimited use with attribution.</em></p>
+<p>With this configuration in <code>~/.vimrc</code>, every write of a markdown buffer renders it to HTML beside the source, through the <a href="./markdown.sh">markdown.sh</a> wrapper. The wrapper runs the <code>markdown</code> function in its own process, so the hook works where vim has no login environment and nothing has sourced <a href="./markdown.fn.bash">markdown.fn.bash</a>.</p>
+<pre><code class="language-vim">" Enable auto-mark-up only if markdown.sh is found in PATH and filetype is markdown
+if executable('markdown.sh')
+  set shortmess+=F
+  augroup MarkdownCompileOnWrite
+    autocmd!
+    autocmd BufWritePost * call s:CompileMarkdownOnWrite()
+  augroup END
+endif
+function! s:CompileMarkdownOnWrite() abort
+  if &amp;filetype !=# 'markdown'
+    return
+  endif
+  let l:out = system('markdown.sh ' . shellescape(expand('%:p')))
+  let l:out = substitute(l:out, '\n\+$', '', '')
+  if v:shell_error
+    echohl ErrorMsg
+    echom 'markdown.sh failed: ' . l:out
+    echohl None
+  elseif !empty(l:out)
+    echom l:out
+  endif
+endfunction
+" :help E171, :help :autocmd-nested -- https://vimhelp.org/repeat.txt.html#%3Aautocmd ~F
+" :help executable() -- https://vimhelp.org/builtin.txt.html#executable%28%29 ~F
+" :help shortmess, :help :echom -- https://vimhelp.org/options.txt.html#%27shortmess%27 ~F
+</code></pre>
+<p>What it relies on:</p>
+<ul>
+<li><code>markdown.sh</code> on vim's <code>PATH</code> when vim starts; the check runs once, at startup. <code>make install</code> places it in <code>$PREFIX/sub</code> (<code>$HOME/sub</code> for an ordinary user, <code>/usr/local/sub</code> for root), the directory for batch scripts, with <code>markdown.fn.bash</code> under <code>$PREFIX/share/markdown/</code>, where the wrapper finds it; that <code>sub</code> directory must be on the <code>PATH</code> vim inherits.</li>
+<li>On success the wrapper prints the output realpath, which appears as the message after the write (<code>input.md.html</code>, or <code>index.html</code> for a <code>README.md</code>). On failure the message shows the error instead, and the HTML is left as it was: a page is written to a temporary file and moved into place, so a failed render never leaves a truncated one.</li>
+<li>The renderer accepts paths of <code>[A-Za-z0-9,._/-]</code> ending in <code>.md</code>. A markdown buffer outside that (a space in its path, a <code>.markdown</code> extension) reports the error on each write and renders nothing.</li>
+<li><code>set shortmess+=F</code> quiets vim's file-info messages (<code>:help shortmess</code>), so the render result is the message left in view.</li>
+</ul>
+</body>
+</html>
