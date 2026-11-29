@@ -1,4 +1,4 @@
-## [src](../)
+## [/](../)
 # [Markdown](./)
 
 One markdown file, read natively on GitHub and rendered by the `markdown` function as standalone HTML for a static host. Sourcing `markdown.fn.bash` defines the function; its help document is at once the feature reference, the command reference, and the regression corpus that holds the renderer to GitHub-flavored behavior. The directory is also the `markdown` skill: its `SKILL.md` states the authoring convention the renderer serves.
