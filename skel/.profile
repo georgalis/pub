@@ -90,8 +90,8 @@ NetBSD|FreeBSD|Dragonfly)
  alias   lS='ls -AFTlrS'
  alias  lSr='ls -AFTlS'
  alias t='tail -F'
- alias top='top -S -I -s4 -o cpu'
  alias p >/dev/null 2>&1 || alias p='ps ax'
+ alias top='top -S -I -s4 -o cpu'
  [ "$TERM" = "vt220" ] && export TERM=xterm # adds color to some apps in console
  # fix colors in screen on amd64 XXX workaround
  #[ "$(uname -m)" = "amd64" -a "$TERM" = "xterm-color" ] && export TERM="xterm"
@@ -110,7 +110,7 @@ alias   mv='mv -i'   # why not
 alias   rm='rm -i'   # sure
 alias    d='diff -U 0'
 alias   rp='realpath' # unambigious efficent
-b() { cd "$OLDPWD" ;} # previous directory
+b() {    cd "$OLDPWD" ;} # previous directory
 back() { cd "$OLDPWD" ;} # previous directory
 #cal() { cal -h $@ ;}
 
@@ -127,6 +127,192 @@ chktrue() { [ "$*" ] && { stderr    "><> $*" ; true      ;} || return 2 ;} #:> e
 chkexit() { [ "$*" ] && { stderr    ">>> $*" ; exit 1    ;} || true ;} #:> err stderr args exit 1, noop if null
 logexit() { [ "$*" ] && { logger -s ">>> $*" ; exit 1    ;} || true ;} #:> err stderr+log args exit 1, noop if null
 
+
+# verbosity, typically set in ~/.profile.local to devnul, chkwrn, or chkerr
+#verb="${verb:=devnul}"
+#verb2="${verb2:=devnul}"
+#verb3="${verb3:=devnul}"
+
+_path_dir () { # normalize $1 into PD: absolute, no colon, no trailing slash; 1 = malformed
+  PD=$1 ; [ "$PD" = / ] || PD=${PD%/}
+  case $PD in /*) ;; *) return 1 ;; esac ; case $PD in *:*) return 1 ;; esac ;}
+path_append () { # append directory $1 to PATH unless present; missing directories are skipped
+  local PD ; _path_dir "$1" || { chkerr "path_append: not an absolute directory '$1'" ; return 1 ;}
+  [ -d "$PD" ] || return 0
+  case :$PATH: in *:"$PD":*) return 0 ;; esac
+  export PATH=${PATH:+$PATH:}$PD ;}
+path_prepend () { # put directory $1 first in PATH, dropping later copies; missing directories are skipped
+  local PD p ; _path_dir "$1" || { chkerr "path_prepend: not an absolute directory '$1'" ; return 1 ;}
+  [ -d "$PD" ] || return 0
+  p=:$PATH: ; while [[ $p == *":$PD:"* ]] ; do p=${p/":$PD:"/:} ; done
+  p=${p#:} ; p=${p%:} ; export PATH=$PD${p:+:$p} ;}
+
+#x ascii_filter() { while IFS= read a ; do echo "$a" | strings -e s ; done ;}
+
+dufiles() { #:> report the number of files along with total disk use of directory arg1
+    [ "$1" ] || set .
+    { du -sh "$1" ; echo "#" ; find "$1" -type f | wc -l ; echo files ;} \
+       | tr '\n' ' ' ; echo ;}
+
+dusum() { # sort $1 (defaults to $PWD) according to disk use, also show cumulative sum.
+[ -z "$1" ] && d="./" || d="$1"
+find "$d" -maxdepth 1 -mindepth 1 -print0 \
+  | xargs -0 du -sk | sort -n \
+  | awk '{sum += $1; printf "%+11sk %+10sk %s %s %s\n", sum, $1, $2, $3, $4}' ;}
+
+dirper() { # reveal dir permissions of "$*" or "$PWD"
+  local d="$*";d="${d#./}";[ -z "$d" -o "$d" = "." -o "$d" = "./" ] && d="$PWD"
+  [ "$(dirname "$d")" = '.' ] && d="$PWD/$d";
+  case "$(uname)" in Linux) ls -Ldl --full-time "$d" ;; *) ls -LTdl "$d" \
+  | awk '{printf "%-10s %+8s:%-8s %+8s %8s %2s %3s %s ", \
+    $1, $3, $4, $5, $8, $7, $6, $9}' ; ls -Ld "${d}"
+  ;; esac ; [ "$d" = "/" ] && return || dirper $(dirname "$d");}
+
+symview() { # report directories and symlinks below args or stdin if $# is 0
+    # for consistency, please start relative symlinks with a dot,
+    # like this: ln -s ./tmp sym
+    #  NOT this: ln -s tmp sym
+    #
+    # typical invocation:
+    #   symview sym
+    # or
+    #   find . -maxdepth 1 -mindepth 1 | grep -v .git | viewsym | sort | awk '{printf "%- 40s %s\n",$1,$2}'
+    # or
+    #   symview . | sort | awk '{print $2,$1}'
+    #
+    local f fs;
+    [ $# -gt 0 ] && while [ $# -gt 0 ] ; do fs="$(printf "%s\n%s\n" "$fs" "$1" )" ; shift ; done
+    [ "$fs" ] || fs="$(cat)"
+    #fs="$(echo "$fs" | sed 's/\.\///' | while IFS= read f ; do [ -f "${f%%/*}" ] && echo "${f%%/*}" ; done)"
+    echo "$fs" | sed -e 's/\.\///' -e '/^$/d' | sort -u | while IFS= read i ; do
+        find "$i" -exec stat -f "%N %Y" \{\} \; 2>/dev/null | sort -u | awk '{printf "%s\t%s\n", $2, $1}'
+        done
+    } # symview
+
+lock() { # lock to prevent concurrent runs
+ mkdir -p "$HOME/var/run"
+ local name="$(basename "$0")"
+ local LOCK="$HOME/var/run/${name}.pid"
+ local NULL="$HOME/var/run/${name}.null"
+ [ -f "$LOCK" ] && { chkerr "Lock exists: $LOCK" ; exit 1 ;} || echo "$$" >"$LOCK" ;}
+unlock() { # remove lock and touch null file
+ local name="$(basename "$0")"
+ local LOCK="$HOME/var/run/${name}.pid"
+ local NULL="$HOME/var/run/${name}.null"
+ rm "$LOCK" ; touch "$NULL" ;}
+
+# per $SHELL env
+case "$SHELL" in
+ *bash)
+    export PS1="\${?%0} \u@\h:\w "
+    #PROMPT_COMMAND
+    export HISTCONTROL=erasedups
+    export HISTFILE="${HOME}/.bash_history" HISTFILESIZE=9600 HISTSIZE=2600
+    # Remove @ (/etc/hosts) and = (pwd files) from tab expansion
+    # completion: @ and = are ordinary filename characters (interactive bash; not exported, bash resets it)
+    shopt -u hostcomplete                      # no hostname completion; bash drops @ from COMP_WORDBREAKS itself
+    COMP_WORDBREAKS=${COMP_WORDBREAKS//=}      # = no longer splits a word
+    # complete -r # remove completion specification
+    # shopt -u progcomp # disable programable completion feature
+    set -o ignoreeof # disable ctrl-d exit
+    set -o errtrace  # any trap on ERR is inherited by shell functions
+    set -o functrace # traps on DEBUG and RETURN are inherited by shell functions
+    set -o pipefail  # exit pipeline on non-zero status (rightmost?)
+    #set -o autocd    # if interactive, cd directory when executed as a command
+ ;;
+ *ksh)
+  export HOSTNAME="$(hostname)"
+  export PS1="\${?%0} \${USER}@\${HOSTNAME}:\${PWD} "
+  export HISTFILE="${HOME}/.ksh_history" HISTSIZE=4096
+  set -o ignoreeof # disable ctrl-d exit
+  set -o braceexpand
+  bind '^XH'=beginning-of-line
+  bind '^XF'=end-of-line
+  VISUAL=emacs # don't export, least override EDITOR
+  [ -e ~/.ksh_logout ] && trap '. ~/.ksh_logout' EXIT || true
+ ;; # *ksh
+#[ -z "${SHELL#*zsh}" ] && export PS1=' %n@%m:%d/ '
+#		|| export PS1=" %U%n@%m:%d%u "
+#	&& { [ `id -u` = 0 ] \
+#	}
+esac # $SHELL
+
+import_pubkey() { # take a putty exported ssh key and make an authorized_keys line
+local key_in="$(mktemp /tmp/pubkey-XXXXXX)"
+[ -e "$1" ] && cat "$1" >"$key_in" || cat /dev/stdin >"$key_in"
+printf "$(ssh-keygen -if "$key_in") " \
+ && sed -e '/Comment/!d' -e 's/^Comment: "//' -e 's/"$//' "$key_in"
+rm $key_in ;}
+
+#   # ssh socket key and agent managent
+#   printf "${_termrev}"
+#   printf "User $USER "
+#   ##[ -n "$SSH_AUTH_SOCK" ] || { # already forwarded by agent
+#     [ "$(ssh-add -l 2>&1)" = "Could not open a connection to your authentication agent." ] \
+#     && { printf "${USER}@$(hostname): "
+#       eval $(ssh-agent)
+#       export SSH_AGENT_ENV="SSH_AGENT_PID $SSH_AGENT_PID SHELL_PID $$" # ssh-agent env
+#       } \
+#     || ssh-add -l | cut -d\  -f 3- # show keys in SSH_AUTH_SOCK
+#     [ "$(ssh-add -l 2>&1)" = "The agent has no identities." ] && {
+#       ssh_ids="id_ed25519 id_rsa"
+#       for ssh_id in $ssh_ids ; do # add each identity file
+#         [ -e "$HOME/.ssh/$ssh_id" ] && { # try ssh-add
+#           ssh-add "$HOME/.ssh/$ssh_id" ;}
+#       done ;} # ssh_id
+#   ##  } && { #echo "SSH_AUTH_SOCK forwarded by agent."
+#   ##   ssh-add -l ;} # show keys in SSH_AUTH_SOCK
+#   printf "${_ntermrev}"
+#   ## shell logout trap, eg ~/.bash_logout ~/.ksh_logout
+#   #[ -n "$SSH_AGENT_ENV" ] && set $SSH_AGENT_ENV && [ "$$" = "$4" ] \
+#   #	&& { printf "Logout: " && kill $2 && echo $(hostname) $0 [$4] killed ssh-agent $2 \
+#   #		|| { echo $(hostname) ssh-agent already died? 2>/dev/stderr ; exit 1 ;} ;}
+
+
+# ssh socket, key, and agent management
+[ "$SSH_AGENT_ENV" ] || {
+    tput dim
+    echo $(ps -x | awk 'BEGIN{print "agents:"} / ssh-agent$/ {print $1}')
+    printf "User ${USER}@${HOSTNAME}: "
+    eval $(ssh-agent) && export SSH_AGENT_ENV="SSH_AGENT_PID $SSH_AGENT_PID SHELL_PID $$"
+    ssh-add -q
+    tput sgr0
+    }
+
+
+
+. ~/.profile.pkgsrc
+
+first_bash () { # exec the first bash in PATH iff newer than this bash, no active jobs
+  # rev 6b0b5005 20261128 -- improve verbosity
+  local a= b= c=
+  bash_path=$(type -P bash 2>/dev/null) ; export bash_path
+  [ -n "${BASH_VERSION-}" ] && [ -x "$bash_path" ] && ! [ "$bash_path" -ef "$BASH" ] \
+    && read -r a b c < <(BASH_ENV= "$bash_path" -c 'echo ${BASH_VERSINFO[@]:0:3}' 2>/dev/null) \
+    && (( (a*1000+b)*1000+c > (BASH_VERSINFO[0]*1000+BASH_VERSINFO[1])*1000+BASH_VERSINFO[2] )) \
+    && chkerr "$(jobs -l)" \
+    && { echo "<>< $BASH $BASH_VERSION" ; tput sgr0
+      exec env -i TERM="$TERM" COLORTERM="$COLORTERM" \
+        SHELL="$bash_path" HOME="$HOME" LOGNAME="$LOGNAME" USER="$USER" \
+        SSH_AGENT_PID="$SSH_AGENT_PID" SSH_AUTH_SOCK="$SSH_AUTH_SOCK" \
+        SSH_AGENT_ENV="$SSH_AGENT_ENV" \
+        verb="$verb" verb2="$verb2" verb3="$verb3" \
+        "$bash_path" -l ;}
+  echo "><> $bash_path $BASH_VERSION" # kept: not bash, not newer, jobs, or exec failed
+} # first_bash Apr 3, 2023 sub/fn.bash
+# this is only invoked when sourced from profile, but as a function
+# it is more easily referenced
+first_bash
+
+# any earlier, and we would see it twice...
+uptime
+
+# shell logout trap, eg ~/.bash_logout ~/.ksh_logout
+#[ -n "$SSH_AGENT_ENV" ] && set $SSH_AGENT_ENV && [ "$$" = "$4" ] \
+#	&& { printf "Logout: " && kill $2 && echo $(hostname) $0 [$4] killed ssh-agent $2 \
+#		|| { echo $(hostname) ssh-agent already died? 2>/dev/stderr ; exit 1 ;} ;}
+
+# bash dependant sfx... that wasn't intended, it may be ported to POSIX later
 sfx () { # source file(s) (unless -n), export the functions each defined and its set column-0 variables
 #
 # rev 6aeeb8e9 20261106 213641 PST Fri 09:36 PM 06 Nov 2026
@@ -275,169 +461,6 @@ __SFX_USAGE__
   [ $_sx_p = e ] || _sx_rc=0                                      # -k: failures were reported, the caller carries on
   return $_sx_rc ;} #:> source file(s) if they exist, export what each defined; report call site, target, counts
 
-# verbosity, typically set in ~/.profile.local to devnul, chkwrn, or chkerr
-#verb="${verb:=devnul}"
-#verb2="${verb2:=devnul}"
-#verb3="${verb3:=devnul}"
-
-_path_dir () { # normalize $1 into PD: absolute, no colon, no trailing slash; 1 = malformed
-  PD=$1 ; [ "$PD" = / ] || PD=${PD%/}
-  case $PD in /*) ;; *) return 1 ;; esac ; case $PD in *:*) return 1 ;; esac ;}
-path_append () { # append directory $1 to PATH unless present; missing directories are skipped
-  local PD ; _path_dir "$1" || { chkerr "path_append: not an absolute directory '$1'" ; return 1 ;}
-  [ -d "$PD" ] || return 0
-  case :$PATH: in *:"$PD":*) return 0 ;; esac
-  export PATH=${PATH:+$PATH:}$PD ;}
-path_prepend () { # put directory $1 first in PATH, dropping later copies; missing directories are skipped
-  local PD p ; _path_dir "$1" || { chkerr "path_prepend: not an absolute directory '$1'" ; return 1 ;}
-  [ -d "$PD" ] || return 0
-  p=:$PATH: ; while [[ $p == *":$PD:"* ]] ; do p=${p/":$PD:"/:} ; done
-  p=${p#:} ; p=${p%:} ; export PATH=$PD${p:+:$p} ;}
-
-
-ascii_filter() { while IFS= read a ; do echo "$a" | strings -e s ; done ;}
-
-dufiles() { #:> report the number of files along with total disk use of directory arg1
-    [ "$1" ] || set .
-    { du -sh "$1" ; echo "#" ; find "$1" -type f | wc -l ; echo files ;} \
-       | tr '\n' ' ' ; echo ;}
-
-dusum() { # sort $1 (defaults to $PWD) according to disk use, also show cumulative sum.
-[ -z "$1" ] && d="./" || d="$1"
-find "$d" -maxdepth 1 -mindepth 1 -print0 \
-  | xargs -0 du -sk | sort -n \
-  | awk '{sum += $1; printf "%+11sk %+10sk %s %s %s\n", sum, $1, $2, $3, $4}' ;}
-
-dirper() { # reveal dir permissions of "$*" or "$PWD"
-  local d="$*";d="${d#./}";[ -z "$d" -o "$d" = "." -o "$d" = "./" ] && d="$PWD"
-  [ "$(dirname "$d")" = '.' ] && d="$PWD/$d";
-  case "$(uname)" in Linux) ls -Ldl --full-time "$d" ;; *) ls -LTdl "$d" \
-  | awk '{printf "%-10s %+8s:%-8s %+8s %8s %2s %3s %s ", \
-    $1, $3, $4, $5, $8, $7, $6, $9}' ; ls -Ld "${d}"
-  ;; esac ; [ "$d" = "/" ] && return || dirper $(dirname "$d");}
-
-symview() { # report directories and symlinks below args or stdin if $# is 0
-    # for consistency, please start relative symlinks with a dot,
-    # like this: ln -s ./tmp sym
-    #  NOT this: ln -s tmp sym
-    #
-    # typical invocation:
-    #   symview sym
-    # or
-    #   find . -maxdepth 1 -mindepth 1 | grep -v .git | viewsym | sort | awk '{printf "%- 40s %s\n",$1,$2}'
-    # or
-    #   symview . | sort | awk '{print $2,$1}'
-    #
-    local f fs;
-    [ $# -gt 0 ] && while [ $# -gt 0 ] ; do fs="$(printf "%s\n%s\n" "$fs" "$1" )" ; shift ; done
-    [ "$fs" ] || fs="$(cat)"
-    #fs="$(echo "$fs" | sed 's/\.\///' | while IFS= read f ; do [ -f "${f%%/*}" ] && echo "${f%%/*}" ; done)"
-    echo "$fs" | sed -e 's/\.\///' -e '/^$/d' | sort -u | while IFS= read i ; do
-        find "$i" -exec stat -f "%N %Y" \{\} \; 2>/dev/null | sort -u | awk '{printf "%s\t%s\n", $2, $1}'
-        done
-    } # symview
-
-lock() { # lock to prevent concurrent runs
- mkdir -p "$HOME/var/run"
- local name="$(basename "$0")"
- local LOCK="$HOME/var/run/${name}.pid"
- local NULL="$HOME/var/run/${name}.null"
- [ -f "$LOCK" ] && { chkerr "Lock exists: $LOCK" ; exit 1 ;} || echo "$$" >"$LOCK" ;}
-unlock() { # remove lock and touch null file
- local name="$(basename "$0")"
- local LOCK="$HOME/var/run/${name}.pid"
- local NULL="$HOME/var/run/${name}.null"
- rm "$LOCK" ; touch "$NULL" ;}
-
-# per $SHELL env
-case "$SHELL" in
- *bash)
-    export PS1="\${?%0} \u@\h:\w "
-    #PROMPT_COMMAND
-    export HISTCONTROL=erasedups
-    export HISTFILE="${HOME}/.bash_history" HISTFILESIZE=9600 HISTSIZE=2600
-    # Remove @ (/etc/hosts) and = (pwd files) from tab expansion
-    # completion: @ and = are ordinary filename characters (interactive bash; not exported, bash resets it)
-    shopt -u hostcomplete                      # no hostname completion; bash drops @ from COMP_WORDBREAKS itself
-    COMP_WORDBREAKS=${COMP_WORDBREAKS//=}      # = no longer splits a word
-    # complete -r # remove completion specification
-    # shopt -u progcomp # disable programable completion feature
-    set -o ignoreeof # disable ctrl-d exit
-    set -o errtrace  # any trap on ERR is inherited by shell functions
-    set -o functrace # traps on DEBUG and RETURN are inherited by shell functions
-    set -o pipefail  # exit pipeline on non-zero status (rightmost?)
-    #set -o autocd    # if interactive, cd directory when executed as a command
- ;;
- *ksh)
-  export HOSTNAME="$(hostname)"
-  export PS1="\${?%0} \${USER}@\${HOSTNAME}:\${PWD} "
-  export HISTFILE="${HOME}/.ksh_history" HISTSIZE=4096
-  set -o ignoreeof # disable ctrl-d exit
-  set -o braceexpand
-  bind '^XH'=beginning-of-line
-  bind '^XF'=end-of-line
-  VISUAL=emacs # don't export, least override EDITOR
-  [ -e ~/.ksh_logout ] && trap '. ~/.ksh_logout' EXIT || true
- ;; # *ksh
-#[ -z "${SHELL#*zsh}" ] && export PS1=' %n@%m:%d/ '
-#		|| export PS1=" %U%n@%m:%d%u "
-#	&& { [ `id -u` = 0 ] \
-#	}
-esac # $SHELL
-
-import_pubkey() { # take a putty exported ssh key and make an authorized_keys line
-local key_in="$(mktemp /tmp/pubkey-XXXXXX)"
-[ -e "$1" ] && cat "$1" >"$key_in" || cat /dev/stdin >"$key_in"
-printf "$(ssh-keygen -if "$key_in") " \
- && sed -e '/Comment/!d' -e 's/^Comment: "//' -e 's/"$//' "$key_in"
-rm $key_in ;}
-
-#   # ssh socket key and agent managent
-#   printf "${_termrev}"
-#   printf "User $USER "
-#   ##[ -n "$SSH_AUTH_SOCK" ] || { # already forwarded by agent
-#     [ "$(ssh-add -l 2>&1)" = "Could not open a connection to your authentication agent." ] \
-#     && { printf "${USER}@$(hostname): "
-#       eval $(ssh-agent)
-#       export SSH_AGENT_ENV="SSH_AGENT_PID $SSH_AGENT_PID SHELL_PID $$" # ssh-agent env
-#       } \
-#     || ssh-add -l | cut -d\  -f 3- # show keys in SSH_AUTH_SOCK
-#     [ "$(ssh-add -l 2>&1)" = "The agent has no identities." ] && {
-#       ssh_ids="id_ed25519 id_rsa"
-#       for ssh_id in $ssh_ids ; do # add each identity file
-#         [ -e "$HOME/.ssh/$ssh_id" ] && { # try ssh-add
-#           ssh-add "$HOME/.ssh/$ssh_id" ;}
-#       done ;} # ssh_id
-#   ##  } && { #echo "SSH_AUTH_SOCK forwarded by agent."
-#   ##   ssh-add -l ;} # show keys in SSH_AUTH_SOCK
-#   printf "${_ntermrev}"
-#   ## shell logout trap, eg ~/.bash_logout ~/.ksh_logout
-#   #[ -n "$SSH_AGENT_ENV" ] && set $SSH_AGENT_ENV && [ "$$" = "$4" ] \
-#   #	&& { printf "Logout: " && kill $2 && echo $(hostname) $0 [$4] killed ssh-agent $2 \
-#   #		|| { echo $(hostname) ssh-agent already died? 2>/dev/stderr ; exit 1 ;} ;}
-
-
-# ssh socket, key, and agent management
-[ "$SSH_AGENT_ENV" ] || {
-    tput dim
-    #_ssh_agents=$(ps ax | awk '/ ssh-agent$/ {print $1}' )
-    #[ "$_ssh_agents" ] && echo extra agents: $_ssh_agents ; unset _ssh_agents
-    # rs -tz -g1 -w$(($(tput cols)-8))
-    #fmt 65 < <(awk 'BEGIN{print "extra agents:"} / ssh-agent$/ {print $1}' < <(ps ax))
-    tr '\n' ' ' < <(awk 'BEGIN{print "agents:"} / ssh-agent$/ {print $1}' < <(ps ax)) ; echo
-    ps ax | awk 'BEGIN{print "agents:"} / ssh-agent$/ {print $1}' | tr '\n' ' ' ; echo
-
-    printf "User ${USER}@${HOSTNAME}: "
-    eval $(ssh-agent)
-    export SSH_AGENT_ENV="SSH_AGENT_PID $SSH_AGENT_PID SHELL_PID $$"
-    ssh-add -q
-    tput sgr0
-    }
-
-# shell logout trap, eg ~/.bash_logout ~/.ksh_logout
-#[ -n "$SSH_AGENT_ENV" ] && set $SSH_AGENT_ENV && [ "$$" = "$4" ] \
-#	&& { printf "Logout: " && kill $2 && echo $(hostname) $0 [$4] killed ssh-agent $2 \
-#		|| { echo $(hostname) ssh-agent already died? 2>/dev/stderr ; exit 1 ;} ;}
 
 # If you want .profile to stop when .profile.local fails, the form that doesn't mute is to read the status on the next statement:
 sfx -e "$HOME/.profile.local" # "(63b8877f)"
