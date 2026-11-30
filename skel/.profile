@@ -462,17 +462,19 @@ __SFX_USAGE__
   return $_sx_rc ;} #:> source file(s) if they exist, export what each defined; report call site, target, counts
 
 
-# If you want .profile to stop when .profile.local fails, the form that doesn't mute is to read the status on the next statement:
+# If you want .profile to stop when .profile.local fails,
+# the form that doesn't mute is to read the status on the next statement:
 sfx -e "$HOME/.profile.local" # "(63b8877f)"
   _rc=$? ; [ $_rc = 0 ] || return $_rc # indented to avoid export
 
-# use -n to not source this file, just report it has been sourced, now that the end is reached
+# use -n to not source (literally) this file,
+# just report it has been sourced,
+# now that the end is reached
 sfx -n "$HOME/.profile" # "(642a7466)"
 
 # also be verbose about agent status
 tput dim
 echo "User ${USER}@${HOSTNAME}: "
 tput bold
-#echo $(ssh-add -l | awk '{$1="";$2=""; print}' | tr '\n' ',' | sed 's/[.,]*$/./')
 ssh-add -l | awk '{$1="";$2=""; print}'
 tput sgr0
