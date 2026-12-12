@@ -27,7 +27,7 @@ all: test
 
 test:
 	$(BASH) -c '. ./markdown.fn.bash && markdown -c'
-	./markdown.sh -f - < README.md > /dev/null && echo "ok   markdown.sh wrapper"
+	$(BASH) ./markdown.sh -f - < README.md > /dev/null && echo "ok   markdown.sh wrapper"
 
 help: markdown-help.md
 
