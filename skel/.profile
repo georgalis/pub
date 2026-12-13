@@ -19,27 +19,73 @@ export OS=$(uname)
 # /etc/redhat-release  /etc/centos-release  /etc/os-release
 
 umask 022
-ulimit -c 1 # one byte core files memorialize their creation
+ulimit -c 1 # one byte block core files memorialize their creation
 
-# setup ls alias world
-[ -x "$(which colorls 2>/dev/null)" ] && { # setup colorls
- #export LSCOLORS='xefxcxdxbxegedabagacad'
- #export CLICOLORS=$LSCOLORS
- # define reverse for directory color
- #export LSCOLORS='4x5x2x3x1x464301060203' # default, per man
-  export LSCOLORS='x45x2x3x1x464301060203' # invert directory color
- alias    l='colorls -FGr'
- alias   lr='colorls -FG'
- alias   ll='colorls -AFGTlr'
- alias  llr='colorls -AFGTl'
- alias   lt='colorls -AFGTrt'
- alias  ltr='colorls -AFGTt'
- alias  llt='colorls -AFGTlrt'
- alias lltr='colorls -AFGTlt'
- alias   lS='colorls -AFGTlrS'
- alias  lSr='colorls -AFGTlS'
- } || true # echo "no colorls"
-#
+# layout: every shell reads POSIX code down to the shell dispatch; capable bash reads it all
+# common functions for shell verbose management....
+devnul() { return 0 ;}                                                         #:> drop args
+stderr() {  [ "$*" ] && printf '%s\n' "$*" 1>&2 || true ;}                     #:> args to stderr, or noop if null
+chkstd() {  [ "$*" ] && printf '%s\n' "$*"      || true ;}                     #:> args to stdout, or noop if null
+chkwrn() {  [ "$*" ] && { stderr    "^^^ $*" ; return $? ;} || true ;}         #:> wrn stderr args return 0, noop if null
+chkerr() {  [ "$*" ] && { stderr    ">>> $*" ; return 1  ;} || true ;}         #:> err stderr args return 1, noop if null
+chktrue() { [ "$*" ] && { stderr    "><> $*" ; true      ;} || true ;}         #:> ok stderr args return 0, noop if null
+chkexit() { [ "$*" ] && { stderr    ">>> $*" ; exit 1    ;} || true ;}         #:> err stderr args exit 1, noop if null
+# logger -s (copy to stderr) is not POSIX; common on Linux and the BSDs
+logwrn() {  [ "$*" ] && { logger -s "^^^ $*" ; return $? ;} || true ;}         #:> wrn stderr+log args return 0, noop if null
+logerr() {  [ "$*" ] && { logger -s ">>> $*" ; return 1  ;} || true ;}         #:> err stderr+log args return 1, noop if null
+logexit() { [ "$*" ] && { logger -s ">>> $*" ; exit 1    ;} || true ;}         #:> err stderr+log args exit 1, noop if null
+
+path_append(){ # append each existing absolute directory arg to PATH, resolved, unless present
+  local d= p= r=0
+  for d ; do
+    case $d in /*) ;; *) chkerr "path_append: not absolute '$d'" ; r=1 ; continue ;; esac
+    p=$(cd -P -- "$d" 2>/dev/null && pwd -P) || continue        # resolved; fails unless a searchable directory
+    case $p in *:*) chkerr "path_append: colon in '$p'" ; r=1 ; continue ;; esac
+    case :$PATH: in *:"$p":*|*:"$p"/:*|*:"$d":*) ;; *) PATH=${PATH:+$PATH:}$p ;; esac
+  done ; return $r ;}
+path_prepend(){ # put each existing absolute directory arg first in PATH, resolved, in arg order; other copies dropped
+  local d= p= v= n= q=:$PATH: r=0
+  for d ; do
+    case $d in /*) ;; *) chkerr "path_prepend: not absolute '$d'" ; r=1 ; continue ;; esac
+    p=$(cd -P -- "$d" 2>/dev/null && pwd -P) || continue
+    case $p in *:*) chkerr "path_prepend: colon in '$p'" ; r=1 ; continue ;; esac
+    for v in "$p" "$p/" "$d" ; do                               # drop every copy, resolved or as given
+      while : ; do case $q in *:"$v":*) q=${q%%:"$v":*}:${q#*:"$v":} ;; *) break ;; esac ; done ; done
+    case :$n: in *:"$p":*) ;; *) n=${n:+$n:}$p ;; esac         # first occurrence keeps its place
+  done
+  q=${q#:} ; q=${q%:} ; PATH=$n${n:+${q:+:}}$q ; return $r ;}
+
+# pivot first: env -i discards whatever was set above first_bash, and the new bash re-reads all of it
+[ ! -r "$HOME/.profile.pkgsrc" ] || . "$HOME/.profile.pkgsrc"   # POSIX only: PATH reaches the newest bash
+
+first_bash () { # exec the first bash in PATH iff newer than this bash, no active jobs
+  # rev 6b1d94c4 20261212 -- POSIX parse (no process substitution, no (( ))), so it can sit
+  #   above the shell dispatch where every shell reads it; called only from bash
+  # rev 6b0b5005 20261128 -- improve verbosity
+  local v=
+  bash_path=$(type -P bash 2>/dev/null) ; export bash_path
+  [ -n "${BASH_VERSION-}" ] && [ -x "$bash_path" ] && ! [ "$bash_path" -ef "$BASH" ] \
+    && v=$(BASH_ENV= "$bash_path" -c 'echo $(( (BASH_VERSINFO[0]*1000+BASH_VERSINFO[1])*1000+BASH_VERSINFO[2] ))' 2>/dev/null) \
+    && [ "$v" -gt $(( (BASH_VERSINFO[0]*1000+BASH_VERSINFO[1])*1000+BASH_VERSINFO[2] )) ] 2>/dev/null \
+    && chkerr "$(jobs -l)" \
+    && { echo "<>< $BASH $BASH_VERSION" ; tput sgr0
+      exec env -i TERM="$TERM" COLORTERM="$COLORTERM" \
+        SHELL="$bash_path" HOME="$HOME" LOGNAME="$LOGNAME" USER="$USER" \
+        SSH_AGENT_PID="$SSH_AGENT_PID" SSH_AUTH_SOCK="$SSH_AUTH_SOCK" \
+        SSH_AGENT_ENV="$SSH_AGENT_ENV" \
+        verb="$verb" verb2="$verb2" verb3="$verb3" \
+        "$bash_path" -l ;}
+  echo "><> $bash_path $BASH_VERSION" # kept: not bash, not newer, jobs, or exec failed
+} # first_bash Apr 3, 2023 sub/fn.bash
+# this is only invoked when sourced from profile, but as a function
+# it is more easily referenced; other shells parse it but never call it
+[ -z "${BASH_VERSION-}" ] || first_bash
+
+# any earlier, and we would see it twice...
+uptime
+
+[ ! -r "$HOME/.profile.sh" ] || . "$HOME/.profile.sh" # further universal POSIX lines, every shell
+
 case "$OS" in
 Darwin)
  export LSCOLORS='xefxcxdxbxegedabagacad' # invert directory color
@@ -59,7 +105,7 @@ Darwin)
  alias xattrc='xattr -c'
 ;; # Darwin
 Linux)
- eval $(dircolors | sed 's/di=01;34/di=00;44/') # invert directory color
+ eval "$(dircolors -b | sed 's/di=01;34/di=00;44/')" # invert directory color; -b: sh syntax whatever SHELL is
  alias    l='ls --color=auto -r'
  alias   lr='ls --color=auto'
  alias   ll='ls --color=auto -Alr   --full-time --time-style=+%Y%m%d_%H%M%S'
@@ -92,11 +138,30 @@ NetBSD|FreeBSD|Dragonfly)
  alias t='tail -F'
  alias p >/dev/null 2>&1 || alias p='ps ax'
  alias top='top -S -I -s4 -o cpu'
- [ "$TERM" = "vt220" ] && export TERM=xterm # adds color to some apps in console
+ [ "$TERM" = "vt220" ] && export TERM=xterm || true # adds color to some apps in console
  # fix colors in screen on amd64 XXX workaround
  #[ "$(uname -m)" = "amd64" -a "$TERM" = "xterm-color" ] && export TERM="xterm"
 ;; # NetBSD|FreeBSD|Dragonfly
 esac # "$OS"
+
+# world setup ls alias: colorls only where it is installed and the OS case set no ls aliases (eg OpenBSD)
+alias l >/dev/null 2>&1 || ! command -v colorls >/dev/null 2>&1 || { # setup colorls
+ #export LSCOLORS='xefxcxdxbxegedabagacad'
+ #export CLICOLORS=$LSCOLORS
+ # define reverse for directory color
+ #export LSCOLORS='4x5x2x3x1x464301060203' # default, per man
+  export LSCOLORS='x45x2x3x1x464301060203' # invert directory color
+ alias    l='colorls -FGr'
+ alias   lr='colorls -FG'
+ alias   ll='colorls -AFGTlr'
+ alias  llr='colorls -AFGTl'
+ alias   lt='colorls -AFGTrt'
+ alias  ltr='colorls -AFGTt'
+ alias  llt='colorls -AFGTlrt'
+ alias lltr='colorls -AFGTlt'
+ alias   lS='colorls -AFGTlrS'
+ alias  lSr='colorls -AFGTlS'
+ }
 
 alias    g='grep'    # grep the regex
 alias    v='grep -v' # grep -v the regex
@@ -110,44 +175,23 @@ alias   mv='mv -i'   # why not
 alias   rm='rm -i'   # sure
 alias    d='diff -U 0'
 alias   rp='realpath' # unambigious efficent
-b() {    cd "$OLDPWD" ;} # previous directory
-back() { cd "$OLDPWD" ;} # previous directory
-#cal() { cal -h $@ ;}
 
-# https://raw.githubusercontent.com/georgalis/pub/master/skel/.profile
-# common functions for shell verbose management....
-devnul() { return 0 ;}                                                 #:> drop args
-stderr() {  [ "$*" ] && echo "$*" 1>&2 || true ;}                      #:> args to stderr, or noop if null
-chkstd() {  [ "$*" ] && echo "$*"      || true ;}                      #:> args to stdout, or noop if null
-chkwrn() {  [ "$*" ] && { stderr    "^^^ $*" ; return $? ;} || true ;} #:> wrn stderr args return 0, noop if null
-logwrn() {  [ "$*" ] && { logger -s "^^^ $*" ; return $? ;} || true ;} #:> wrn stderr+log args return 0, noop if null
-chkerr() {  [ "$*" ] && { stderr    ">>> $*" ; return 1  ;} || true ;} #:> err stderr args return 1, noop if null
-logerr() {  [ "$*" ] && { logger -s ">>> $*" ; return 1  ;} || true ;} #:> err stderr+log args return 1, noop if null
-chktrue() { [ "$*" ] && { stderr    "><> $*" ; true      ;} || return 2 ;} #:> err stderr args exit 1, noop if null
-chkexit() { [ "$*" ] && { stderr    ">>> $*" ; exit 1    ;} || true ;} #:> err stderr args exit 1, noop if null
-logexit() { [ "$*" ] && { logger -s ">>> $*" ; exit 1    ;} || true ;} #:> err stderr+log args exit 1, noop if null
+b() {    cd - ;} # previous directory, OLDPWD
+back() { cd - ;} # previous directory, OLDPWD
+cdp(){ cd -P -- "${1:-.}" && pwd -P >/dev/null ;}
+# @(#) cdp - change directory, resolving to the physical path, rev 6b1dc5c0-20261212
+# use: cdp [dir|-]    no dir: re-resolve the current directory in place
+# exit: cd status; nonzero also when the physical cwd cannot be determined (pwd -P)
+# cases:
+#   dir         cd -P resolves every symlink in dir; PWD is physical; OLDPWD is the prior dir
+#   (none) ""   cd -P . replaces a logical PWD with its physical form; OLDPWD records the logical one
+#   -           OLDPWD, resolved physically, printed as cd - prints it
+#   CDPATH      searched as with cd; the chosen dir is printed
+#   failure     cd reports on stderr and returns its status; PWD and OLDPWD unchanged
+# limits:
+#   one operand; -- ends options, so a dir may begin with -; "-" alone is still OLDPWD
+#   POSIX, any shell (rev 6b1d16b1 used bash 4.2 cd -e)
 
-
-# verbosity, typically set in ~/.profile.local to devnul, chkwrn, or chkerr
-#verb="${verb:=devnul}"
-#verb2="${verb2:=devnul}"
-#verb3="${verb3:=devnul}"
-
-_path_dir () { # normalize $1 into PD: absolute, no colon, no trailing slash; 1 = malformed
-  PD=$1 ; [ "$PD" = / ] || PD=${PD%/}
-  case $PD in /*) ;; *) return 1 ;; esac ; case $PD in *:*) return 1 ;; esac ;}
-path_append () { # append directory $1 to PATH unless present; missing directories are skipped
-  local PD ; _path_dir "$1" || { chkerr "path_append: not an absolute directory '$1'" ; return 1 ;}
-  [ -d "$PD" ] || return 0
-  case :$PATH: in *:"$PD":*) return 0 ;; esac
-  export PATH=${PATH:+$PATH:}$PD ;}
-path_prepend () { # put directory $1 first in PATH, dropping later copies; missing directories are skipped
-  local PD p ; _path_dir "$1" || { chkerr "path_prepend: not an absolute directory '$1'" ; return 1 ;}
-  [ -d "$PD" ] || return 0
-  p=:$PATH: ; while [[ $p == *":$PD:"* ]] ; do p=${p/":$PD:"/:} ; done
-  p=${p#:} ; p=${p%:} ; export PATH=$PD${p:+:$p} ;}
-
-#x ascii_filter() { while IFS= read a ; do echo "$a" | strings -e s ; done ;}
 
 dufiles() { #:> report the number of files along with total disk use of directory arg1
     [ "$1" ] || set .
@@ -155,7 +199,7 @@ dufiles() { #:> report the number of files along with total disk use of director
        | tr '\n' ' ' ; echo ;}
 
 dusum() { # sort $1 (defaults to $PWD) according to disk use, also show cumulative sum.
-[ -z "$1" ] && d="./" || d="$1"
+local d= ; [ -z "$1" ] && d="./" || d="$1"
 find "$d" -maxdepth 1 -mindepth 1 -print0 \
   | xargs -0 du -sk | sort -n \
   | awk '{sum += $1; printf "%+11sk %+10sk %s %s %s\n", sum, $1, $2, $3, $4}' ;}
@@ -166,83 +210,85 @@ dirper() { # reveal dir permissions of "$*" or "$PWD"
   case "$(uname)" in Linux) ls -Ldl --full-time "$d" ;; *) ls -LTdl "$d" \
   | awk '{printf "%-10s %+8s:%-8s %+8s %8s %2s %3s %s ", \
     $1, $3, $4, $5, $8, $7, $6, $9}' ; ls -Ld "${d}"
-  ;; esac ; [ "$d" = "/" ] && return || dirper $(dirname "$d");}
+  ;; esac ; [ "$d" = "/" ] && return || dirper "$(dirname "$d")";}
 
-symview() { # report directories and symlinks below args or stdin if $# is 0
+findsym() { # report directories and symlinks below args, or below the names on stdin if $# is 0
+    # output: target<TAB>path, target empty for a directory; sorted per arg
+    # portable (Darwin, Linux, BSD): find -exec +, test -h, readlink; formerly symview (BSD stat -f)
     # for consistency, please start relative symlinks with a dot,
     # like this: ln -s ./tmp sym
     #  NOT this: ln -s tmp sym
     #
     # typical invocation:
-    #   symview sym
+    #   findsym sym
     # or
-    #   find . -maxdepth 1 -mindepth 1 | grep -v .git | viewsym | sort | awk '{printf "%- 40s %s\n",$1,$2}'
+    #   find . -maxdepth 1 -mindepth 1 | grep -v .git | findsym | sort | awk '{printf "%- 40s %s\n",$1,$2}'
     # or
-    #   symview . | sort | awk '{print $2,$1}'
+    #   findsym . | sort | awk '{print $2,$1}'
     #
-    local f fs;
-    [ $# -gt 0 ] && while [ $# -gt 0 ] ; do fs="$(printf "%s\n%s\n" "$fs" "$1" )" ; shift ; done
-    [ "$fs" ] || fs="$(cat)"
-    #fs="$(echo "$fs" | sed 's/\.\///' | while IFS= read f ; do [ -f "${f%%/*}" ] && echo "${f%%/*}" ; done)"
-    echo "$fs" | sed -e 's/\.\///' -e '/^$/d' | sort -u | while IFS= read i ; do
-        find "$i" -exec stat -f "%N %Y" \{\} \; 2>/dev/null | sort -u | awk '{printf "%s\t%s\n", $2, $1}'
+    local i=
+    case $# in 0) cat ;; *) printf '%s\n' "$@" ;; esac | sed -e 's|^\./||' -e '/^$/d' | sort -u \
+      | while IFS= read -r i ; do
+        find "$i" \( -type d -o -type l \) -exec sh -c 'for f ; do t= ; [ ! -h "$f" ] || t=$(readlink "$f")
+          printf "%s\t%s\n" "$t" "$f" ; done' findsym {} + 2>/dev/null | sort -u
         done
-    } # symview
+    } # findsym
 
-lock() { # lock to prevent concurrent runs
- mkdir -p "$HOME/var/run"
- local name="$(basename "$0")"
- local LOCK="$HOME/var/run/${name}.pid"
- local NULL="$HOME/var/run/${name}.null"
- [ -f "$LOCK" ] && { chkerr "Lock exists: $LOCK" ; exit 1 ;} || echo "$$" >"$LOCK" ;}
-unlock() { # remove lock and touch null file
- local name="$(basename "$0")"
- local LOCK="$HOME/var/run/${name}.pid"
- local NULL="$HOME/var/run/${name}.null"
- rm "$LOCK" ; touch "$NULL" ;}
+# shell dispatch, as late as possible: name the shell from the variable it sets for itself
+#   (later lines win, bash last); every shell but capable bash sources its optional
+#   ~/.profile.<id> and returns; capable bash reads on; sfx -n never exports _sx_ names
+_sx_sh=posix                                           # dash, FreeBSD sh, ksh88, unknown
+[ -z "${BB_ASH_VERSION:-}" ] || _sx_sh=bbash           # busybox ash (recalled, weak)
+[ -z "${NETBSD_SHELL:-}" ] ||   _sx_sh=netbsd          # NetBSD sh 8+
+[ -z "${POSH_VERSION:-}" ] ||   _sx_sh=posh
+[ -z "${YASH_VERSION:-}" ] ||   _sx_sh=yash
+[ -z "${KSH_VERSION:-}"  ] || case $KSH_VERSION in     # ksh family by its version string
+    *MIRBSD*|*LEGACY\ KSH*)  _sx_sh=mksh  ;;
+    *PD\ KSH*)               _sx_sh=pdksh
+      export PS1="\${?#0} \${USER}@\${HOSTNAME}:\${PWD} " # ?#0: status unless 0 (%0 cut 10 to 1)
+      export HISTFILE="${HOME}/.ksh_history" HISTSIZE=4096
+      set -o ignoreeof # disable ctrl-d exit
+      set -o braceexpand
+      bind '^XH'=beginning-of-line
+      bind '^XF'=end-of-line
+      VISUAL=emacs # don't export, least override EDITOR
+      [ -e ~/.ksh_logout ] && trap '. ~/.ksh_logout' EXIT || true
+    ;;
+    *93*)                    _sx_sh=ksh93 ;;
+    esac
+[ -z "${ZSH_VERSION:-}" ]  || { _sx_sh=zsh ; export PS1=' %n@%m:%d/ ' ;}
+[ -z "${BASH_VERSION:-}" ] ||
+  case $BASH_VERSION:${SHELLOPTS:-} in # no newer bash was found
+    [0-3].*|4.[0-3]*|4.*posix*|5.0*posix*) _sx_sh=bashold ;;
+    *)                                     _sx_sh=bash ;;
+    esac
+case $_sx_sh in
+  bash) ;;
+  *) [ ! -r "$HOME/.profile.$_sx_sh" ] || . "$HOME/.profile.$_sx_sh" ; return 0 ;;
+  esac
 
-# per $SHELL env
-case "$SHELL" in
- *bash)
-    export PS1="\${?%0} \u@\h:\w "
-    #PROMPT_COMMAND
-    export HISTCONTROL=erasedups
-    export HISTFILE="${HOME}/.bash_history" HISTFILESIZE=9600 HISTSIZE=2600
-    # Remove @ (/etc/hosts) and = (pwd files) from tab expansion
-    # completion: @ and = are ordinary filename characters (interactive bash; not exported, bash resets it)
-    shopt -u hostcomplete                      # no hostname completion; bash drops @ from COMP_WORDBREAKS itself
-    COMP_WORDBREAKS=${COMP_WORDBREAKS//=}      # = no longer splits a word
-    # complete -r # remove completion specification
-    # shopt -u progcomp # disable programable completion feature
-    set -o ignoreeof # disable ctrl-d exit
-    set -o errtrace  # any trap on ERR is inherited by shell functions
-    set -o functrace # traps on DEBUG and RETURN are inherited by shell functions
-    set -o pipefail  # exit pipeline on non-zero status (rightmost?)
-    #set -o autocd    # if interactive, cd directory when executed as a command
- ;;
- *ksh)
-  export HOSTNAME="$(hostname)"
-  export PS1="\${?%0} \${USER}@\${HOSTNAME}:\${PWD} "
-  export HISTFILE="${HOME}/.ksh_history" HISTSIZE=4096
-  set -o ignoreeof # disable ctrl-d exit
-  set -o braceexpand
-  bind '^XH'=beginning-of-line
-  bind '^XF'=end-of-line
-  VISUAL=emacs # don't export, least override EDITOR
-  [ -e ~/.ksh_logout ] && trap '. ~/.ksh_logout' EXIT || true
- ;; # *ksh
-#[ -z "${SHELL#*zsh}" ] && export PS1=' %n@%m:%d/ '
-#		|| export PS1=" %U%n@%m:%d%u "
-#	&& { [ `id -u` = 0 ] \
-#	}
-esac # $SHELL
+# bash 4.4+ (5.1+ as sh) only below: sfx, then the sfx calls
+
+export PS1="\${?#0} \u@\h:\w "                 # ?#0: status unless 0 (%0 cut 10 to 1, 130 to 13)
+#PROMPT_COMMAND
+export HISTCONTROL=erasedups
+export HISTFILE="${HOME}/.bash_history" HISTFILESIZE=9600 HISTSIZE=2600
+# Remove @ (/etc/hosts) and = (pwd files) from tab expansion
+# completion: @ and = are ordinary filename characters (interactive bash; not exported, bash resets it)
+shopt -u hostcomplete                      # no hostname completion; bash drops @ from COMP_WORDBREAKS itself
+COMP_WORDBREAKS=${COMP_WORDBREAKS//=}      # = no longer splits a word
+# complete -r # remove completion specification
+# shopt -u progcomp # disable programable completion feature
+set -o ignoreeof # disable ctrl-d exit
+# errtrace functrace pipefail: set after the sfx calls below, so sourced files run under sfx's own rules
+#set -o autocd   # if interactive, cd directory when executed as a command
 
 import_pubkey() { # take a putty exported ssh key and make an authorized_keys line
-local key_in="$(mktemp /tmp/pubkey-XXXXXX)"
-[ -e "$1" ] && cat "$1" >"$key_in" || cat /dev/stdin >"$key_in"
-printf "$(ssh-keygen -if "$key_in") " \
+local key_in= ; key_in=$(mktemp /tmp/pubkey-XXXXXX) || return 1
+[ -e "${1-}" ] || set -- /dev/stdin                              # file arg, else stdin; a failed cat does not fall to stdin
+cat "$1" >"$key_in" && printf '%s ' "$(ssh-keygen -if "$key_in")" \
  && sed -e '/Comment/!d' -e 's/^Comment: "//' -e 's/"$//' "$key_in"
-rm $key_in ;}
+rm -f -- "/tmp/pubkey-${key_in##*/pubkey-}" ;}                   # static class literal, never a bare variable
 
 #   # ssh socket key and agent managent
 #   printf "${_termrev}"
@@ -268,51 +314,14 @@ rm $key_in ;}
 #   #	&& { printf "Logout: " && kill $2 && echo $(hostname) $0 [$4] killed ssh-agent $2 \
 #   #		|| { echo $(hostname) ssh-agent already died? 2>/dev/stderr ; exit 1 ;} ;}
 
-
-# ssh socket, key, and agent management
-[ "$SSH_AGENT_ENV" ] || {
-    tput dim
-    echo $(ps -x | awk 'BEGIN{print "agents:"} / ssh-agent$/ {print $1}')
-    printf "User ${USER}@${HOSTNAME}: "
-    eval $(ssh-agent) && export SSH_AGENT_ENV="SSH_AGENT_PID $SSH_AGENT_PID SHELL_PID $$"
-    ssh-add -q
-    tput sgr0
-    }
-
-
-
-. ~/.profile.pkgsrc
-
-first_bash () { # exec the first bash in PATH iff newer than this bash, no active jobs
-  # rev 6b0b5005 20261128 -- improve verbosity
-  local a= b= c=
-  bash_path=$(type -P bash 2>/dev/null) ; export bash_path
-  [ -n "${BASH_VERSION-}" ] && [ -x "$bash_path" ] && ! [ "$bash_path" -ef "$BASH" ] \
-    && read -r a b c < <(BASH_ENV= "$bash_path" -c 'echo ${BASH_VERSINFO[@]:0:3}' 2>/dev/null) \
-    && (( (a*1000+b)*1000+c > (BASH_VERSINFO[0]*1000+BASH_VERSINFO[1])*1000+BASH_VERSINFO[2] )) \
-    && chkerr "$(jobs -l)" \
-    && { echo "<>< $BASH $BASH_VERSION" ; tput sgr0
-      exec env -i TERM="$TERM" COLORTERM="$COLORTERM" \
-        SHELL="$bash_path" HOME="$HOME" LOGNAME="$LOGNAME" USER="$USER" \
-        SSH_AGENT_PID="$SSH_AGENT_PID" SSH_AUTH_SOCK="$SSH_AUTH_SOCK" \
-        SSH_AGENT_ENV="$SSH_AGENT_ENV" \
-        verb="$verb" verb2="$verb2" verb3="$verb3" \
-        "$bash_path" -l ;}
-  echo "><> $bash_path $BASH_VERSION" # kept: not bash, not newer, jobs, or exec failed
-} # first_bash Apr 3, 2023 sub/fn.bash
-# this is only invoked when sourced from profile, but as a function
-# it is more easily referenced
-first_bash
-
-# any earlier, and we would see it twice...
-uptime
+# lock to prevent concurrent runs, see ./pub/src/fn/lock.fn.bash
+# ascii_filter() { while IFS= read a ; do echo "$a" | strings -e s ; done ;} # see see ./pub/src/fn/asciixlate.fn.bash
 
 # shell logout trap, eg ~/.bash_logout ~/.ksh_logout
 #[ -n "$SSH_AGENT_ENV" ] && set $SSH_AGENT_ENV && [ "$$" = "$4" ] \
 #	&& { printf "Logout: " && kill $2 && echo $(hostname) $0 [$4] killed ssh-agent $2 \
 #		|| { echo $(hostname) ssh-agent already died? 2>/dev/stderr ; exit 1 ;} ;}
 
-# bash dependant sfx... that wasn't intended, it may be ported to POSIX later
 sfx () { # source file(s) (unless -n), export the functions each defined and its set column-0 variables
 #
 # rev 6aeeb8e9 20261106 213641 PST Fri 09:36 PM 06 Nov 2026
@@ -350,7 +359,7 @@ sfx () { # source file(s) (unless -n), export the functions each defined and its
   local _sx_cf=${BASH_SOURCE[1]:-$0} _sx_ln=${BASH_LINENO[0]}  # call site: file and line that invoked sfx
   local _sx_h=${HOME%/} ; [ -z "$_sx_h" ] || _sx_cf=${_sx_cf/#"$_sx_h"\//\~/}  # ~ only for a real HOME
   local -a _sx_ls=() _sx_all=() _sx_fn=() _sx_vn=()
-  while : ; do case $1 in
+  while : ; do case ${1-} in
     -h|--help) { IFS= read -r -d '' _sx_u || : ;} <<'__SFX_USAGE__'
 usage: sfx [-q|-v] [-k|-e] [-n] [--] file [tag]
        sfx [-q|-v] [-k|-e] [-n] -l [--] [tag] < list
@@ -431,7 +440,7 @@ __SFX_USAGE__
     { [ ${#_sx_fn[@]} = 0 ] || export -f "${_sx_fn[@]}" ;} && { [ ${#_sx_vn[@]} = 0 ] || export "${_sx_vn[@]}" ;} \
       || { chkerr "$_sx_b: export signal $? in '$_sx_t'" ; _sx_rc=1 ; continue ;}
     # report: one line unless -q, or chkerr with the signal always; -v adds the names
-    printf -v _sx_n '%s %02d/%02d:fn/var sfx %s' "${_sx_b% sfx}" ${#_sx_fn[@]} ${#_sx_vn[@]} "$_sx_t"  # counts padded: targets align
+    printf -v _sx_n '%s %02dv%02df sfx %s' "${_sx_b% sfx}" ${#_sx_vn[@]} ${#_sx_fn[@]} "$_sx_t"  # counts padded: targets align
     [ $_sx_r = 0 ] || { _sx_x=${_sx_x:-eof/return} _sx_x=${_sx_x#./} ; [ -z "$_sx_h" ] || _sx_x=${_sx_x/#"$_sx_h"\//\~/}
       chkerr "$_sx_n source signal $_sx_r at $_sx_x" ; _sx_rc=1 ;}
     [ $_sx_r != 0 ] || [ $_sx_q = 1 ] || chktrue "$_sx_n"
@@ -458,7 +467,7 @@ __SFX_USAGE__
     done
   done
   [ $_sx_e = 0 ] || set -e
-  [ $_sx_p = e ] || _sx_rc=0                                      # -k: failures were reported, the caller carries on
+  [ $_sx_p = e ] || _sx_rc=0 # -k: failures were reported, the caller carries on
   return $_sx_rc ;} #:> source file(s) if they exist, export what each defined; report call site, target, counts
 
 
@@ -472,9 +481,68 @@ sfx -e "$HOME/.profile.local" # "(63b8877f)"
 # now that the end is reached
 sfx -n "$HOME/.profile" # "(642a7466)"
 
-# also be verbose about agent status
+# interactive shell options, after sourcing: errtrace makes sfx's ERR trap fire inside functions
+# a sourced file calls, and pipefail makes a pipeline's left side a signal, either ending the source
+set -o errtrace  # any trap on ERR is inherited by shell functions
+set -o functrace # traps on DEBUG and RETURN are inherited by shell functions
+set -o pipefail  # a pipeline's status is its last nonzero member, else 0
+
+# ssh agent: one per user per host at a fixed socket, reused by every shell (new terminals,
+#   spawned logins, tmux panes, and execs from first_bash or _env); nothing kills it at logout.
+#   keys expire after ${ssh_key_life:-12h} (set ssh_key_life in .profile.local, ssh-agent -t
+#   format: 3600, 90m, 12h); the next shell after expiry asks for the passphrase once.
+#   socket directory ${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER}: local disk (NFS homes may refuse
+#   sockets); created mode 700 when absent; an existing one must already be a directory owned
+#   by $USER, not a symlink, mode 700 (never changed here), or no agent is started there.
+#   a forwarded (ssh -A) or inherited agent that answers is used as is, keys never added to it.
+#   ssh-add -l status: 0 keys, 1 no keys, 2 no agent; 127 (no ssh-add) does nothing
+_sx_ad=${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER} ; _sx_ad=${_sx_ad%/} ; _sx_hn=${HOSTNAME%%.*}
+_sx_as=$_sx_ad/agent.$_sx_hn.sock _sx_ap= _sx_st=0
+ssh-add -l >/dev/null 2>&1 ; _sx_st=$?
+[ $_sx_st != 2 ] || {                                                  # nothing answers: try the fixed socket
+  [ -e "$_sx_ad" ] || mkdir -m 700 "$_sx_ad"
+  [ -d "$_sx_ad" ] && [ ! -h "$_sx_ad" ] && [ -O "$_sx_ad" ] && [[ $(ls -ld "$_sx_ad") == drwx------* ]] \
+    && { SSH_AUTH_SOCK=$_sx_as ; export SSH_AUTH_SOCK ; ssh-add -l >/dev/null 2>&1 ; _sx_st=$? ;} \
+    || chkerr "ssh-agent: '$_sx_ad' is not a private directory of $USER, no agent started"
+  }
+[ $_sx_st != 2 ] || [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || {          # fixed socket dead or absent: (re)start there
+  tput dim
+  echo $(ps -U "$(id -u)" -o pid= -o comm= | awk 'BEGIN{print "agents:"} $2 ~ /(^|\/)ssh-agent$/ {print $1}')
+  # an agent whose socket vanished (eg a tmp cleaner) still runs: stop it so one agent remains
+  [ ! -r "$_sx_ad/agent.$_sx_hn.pid" ] || read -r _sx_ap < "$_sx_ad/agent.$_sx_hn.pid" || :
+  [[ $_sx_ap =~ ^[0-9]+$ ]] && [[ $(ps -p "$_sx_ap" -o comm= 2>/dev/null) == *ssh-agent ]] \
+    && kill "$_sx_ap" 2>/dev/null || :
+  rm -f -- "$_sx_ad/agent.$_sx_hn.sock"                                 # socket left by a dead agent
+  printf '%s' "User ${USER}@${HOSTNAME}: "
+  eval "$(ssh-agent -a "$_sx_as" -t "${ssh_key_life:-4h}")" \
+    && printf '%s\n' "$SSH_AGENT_PID" > "$_sx_ad/agent.$_sx_hn.pid" && _sx_st=1
+  tput sgr0
+  }
+# our agent without keys (new, or keys expired): passphrase once per key life
+[ $_sx_st != 1 ] || [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || ssh-add -q || :
+unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st
+
+# batch agent (recipe, comments only): a long running job that connects to remote hosts gets its
+#   own agent, orthogonal to the login agent above and free of its key lifetime; the agent's
+#   life is the job's life, so setup and teardown are one command
+# identity: a key per batch purpose, with a passphrase, authorized remote-side narrowly
+#     ssh-keygen -t ed25519 -f ~/.ssh/batch_NAME -C "batch NAME $USER@$HOSTNAME"
+#     remote authorized_keys:  restrict,from="BATCHHOST",command="ALLOWED" ssh-ed25519 AAAA... batch NAME
+#   (restrict: no forwarding, no pty; from= and command= confine where and what the key may do)
+# setup and teardown: start in a tmux window (outlives logout); passphrase asked once, keys added
+#   without -t so they last the whole job; ssh-agent with a command runs it as its child, keeps its
+#   socket in a private temp dir, and exits, removing the socket, when the command ends by any means
+#     ssh-agent sh -c 'ssh-add ~/.ssh/batch_NAME || exit ; exec ./batch.sh' 2>&1 | tee batch.log
+# inside the job: SSH_AUTH_SOCK names only the batch agent; offer only its key, never prompt
+#     ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/batch_NAME.pub HOST ...
+# early stop: end the job (or its ssh-agent parent); the agent and its key go with it
+# no one present to type a passphrase (cron, boot): an agent adds nothing; use a passphraseless
+#   batch key, mode 600, with the same remote-side restrictions, and keep every agent out:
+#     ssh -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -i ~/.ssh/batch_NAME HOST ...
+
+# also be verbose about agent status: indented key comments only
 tput dim
 echo "User ${USER}@${HOSTNAME}: "
 tput bold
-ssh-add -l | awk '{$1="";$2=""; print}'
+ssh-add -l 2>/dev/null | awk '/^[0-9]+ / {$1="";$2=""; print}' || true   # key lines; no-agent, no-key messages dropped
 tput sgr0
