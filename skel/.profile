@@ -86,6 +86,7 @@ uptime
 
 [ ! -r "$HOME/.profile.sh" ] || . "$HOME/.profile.sh" # further universal POSIX lines, every shell
 
+#
 case "$OS" in
 Darwin)
  export LSCOLORS='xefxcxdxbxegedabagacad' # invert directory color
@@ -245,7 +246,7 @@ _sx_sh=posix                                           # dash, FreeBSD sh, ksh88
 [ -z "${KSH_VERSION:-}"  ] || case $KSH_VERSION in     # ksh family by its version string
     *MIRBSD*|*LEGACY\ KSH*)  _sx_sh=mksh  ;;
     *PD\ KSH*)               _sx_sh=pdksh
-      export PS1="\${?#0} \${USER}@\${HOSTNAME}:\${PWD} " # ?#0: status unless 0 (%0 cut 10 to 1)
+      export PS1="\${?#0} \${USER}@\${HOSTNAME}:\${PWD} " # last status, blank when 0
       export HISTFILE="${HOME}/.ksh_history" HISTSIZE=4096
       set -o ignoreeof # disable ctrl-d exit
       set -o braceexpand
@@ -269,7 +270,7 @@ case $_sx_sh in
 
 # bash 4.4+ (5.1+ as sh) only below: sfx, then the sfx calls
 
-export PS1="\${?#0} \u@\h:\w "                 # ?#0: status unless 0 (%0 cut 10 to 1, 130 to 13)
+export PS1="\${?#0} \u@\h:\w " # last status, blank when 0
 #PROMPT_COMMAND
 export HISTCONTROL=erasedups
 export HISTFILE="${HOME}/.bash_history" HISTFILESIZE=9600 HISTSIZE=2600
@@ -489,7 +490,7 @@ set -o pipefail  # a pipeline's status is its last nonzero member, else 0
 
 # ssh agent: one per user per host at a fixed socket, reused by every shell (new terminals,
 #   spawned logins, tmux panes, and execs from first_bash or _env); nothing kills it at logout.
-#   keys expire after ${ssh_key_life:-12h} (set ssh_key_life in .profile.local, ssh-agent -t
+#   keys expire after ${ssh_key_life:-3h} (set ssh_key_life in .profile.local, ssh-agent -t
 #   format: 3600, 90m, 12h); the next shell after expiry asks for the passphrase once.
 #   socket directory ${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER}: local disk (NFS homes may refuse
 #   sockets); created mode 700 when absent; an existing one must already be a directory owned
@@ -514,13 +515,23 @@ ssh-add -l >/dev/null 2>&1 ; _sx_st=$?
     && kill "$_sx_ap" 2>/dev/null || :
   rm -f -- "$_sx_ad/agent.$_sx_hn.sock"                                 # socket left by a dead agent
   printf '%s' "User ${USER}@${HOSTNAME}: "
-  eval "$(ssh-agent -a "$_sx_as" -t "${ssh_key_life:-4h}")" \
+  eval "$(ssh-agent -a "$_sx_as" -t "${ssh_key_life:-3h}")" \
     && printf '%s\n' "$SSH_AGENT_PID" > "$_sx_ad/agent.$_sx_hn.pid" && _sx_st=1
   tput sgr0
   }
 # our agent without keys (new, or keys expired): passphrase once per key life
 [ $_sx_st != 1 ] || [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || ssh-add -q || :
 unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st
+
+# agent maintenance (comments only), from any shell using the login agent:
+#   reset a key's clock, or give it a new lifetime: add it again; the agent replaces the loaded
+#   copy and its lifetime (passphrase asked)       ssh-add -t 4h ~/.ssh/id_ed25519
+#   remove one key / every key                     ssh-add -d ~/.ssh/id_ed25519 / ssh-add -D
+#   suspend without removing, then resume          ssh-add -x / ssh-add -X   (lock passphrase)
+#   list loaded keys (remaining life is not shown) ssh-add -l
+#   new default lifetime for keys added later: set ssh_key_life in .profile.local, then stop the
+#   agent; the next login starts it with the new value
+#     kill "$(cat "${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER}/agent.${HOSTNAME%%.*}.pid")"
 
 # batch agent (recipe, comments only): a long running job that connects to remote hosts gets its
 #   own agent, orthogonal to the login agent above and free of its key lifetime; the agent's
