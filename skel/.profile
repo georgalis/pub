@@ -59,22 +59,24 @@ path_prepend(){ # put each existing absolute directory arg first in PATH, resolv
 [ ! -r "$HOME/.profile.pkgsrc" ] || . "$HOME/.profile.pkgsrc"   # POSIX only: PATH reaches the newest bash
 
 first_bash () { # exec the first bash in PATH iff newer than this bash, no active jobs
+  # rev 6b2070b8 20261214 -- version probe runs under env -i, as the exec does: a bash that
+  #   cannot start in the stripped environment (eg missing LD_LIBRARY_PATH) is never chosen
   # rev 6b1d94c4 20261212 -- POSIX parse (no process substitution, no (( ))), so it can sit
   #   above the shell dispatch where every shell reads it; called only from bash
   # rev 6b0b5005 20261128 -- improve verbosity
   local v=
   bash_path=$(type -P bash 2>/dev/null) ; export bash_path
   [ -n "${BASH_VERSION-}" ] && [ -x "$bash_path" ] && ! [ "$bash_path" -ef "$BASH" ] \
-    && v=$(BASH_ENV= "$bash_path" -c 'echo $(( (BASH_VERSINFO[0]*1000+BASH_VERSINFO[1])*1000+BASH_VERSINFO[2] ))' 2>/dev/null) \
+    && v=$(env -i HOME="$HOME" TERM="$TERM" "$bash_path" -c 'echo $(( (BASH_VERSINFO[0]*1000+BASH_VERSINFO[1])*1000+BASH_VERSINFO[2] ))' 2>/dev/null) \
     && [ "$v" -gt $(( (BASH_VERSINFO[0]*1000+BASH_VERSINFO[1])*1000+BASH_VERSINFO[2] )) ] 2>/dev/null \
     && chkerr "$(jobs -l)" \
     && { echo "<>< $BASH $BASH_VERSION" ; tput sgr0
-      exec env -i TERM="$TERM" COLORTERM="$COLORTERM" \
+      exec env -i TERM="$TERM" COLORTERM="$COLORTERM" PS1= \
         SHELL="$bash_path" HOME="$HOME" LOGNAME="$LOGNAME" USER="$USER" \
         SSH_AGENT_PID="$SSH_AGENT_PID" SSH_AUTH_SOCK="$SSH_AUTH_SOCK" \
         SSH_AGENT_ENV="$SSH_AGENT_ENV" \
         verb="$verb" verb2="$verb2" verb3="$verb3" \
-        "$bash_path" -l ;}
+        "$bash_path" -l ;} ||:
   echo "><> $bash_path $BASH_VERSION" # kept: not bash, not newer, jobs, or exec failed
 } # first_bash Apr 3, 2023 sub/fn.bash
 # this is only invoked when sourced from profile, but as a function
@@ -84,7 +86,7 @@ first_bash () { # exec the first bash in PATH iff newer than this bash, no activ
 # any earlier, and we would see it twice...
 uptime
 
-[ ! -r "$HOME/.profile.sh" ] || . "$HOME/.profile.sh" # further universal POSIX lines, every shell
+[ ! -r "$HOME/.profile.sh" ] || . "$HOME/.profile.sh"           # further universal POSIX lines, every shell
 
 #
 case "$OS" in
@@ -323,6 +325,7 @@ rm -f -- "/tmp/pubkey-${key_in##*/pubkey-}" ;}                   # static class 
 #	&& { printf "Logout: " && kill $2 && echo $(hostname) $0 [$4] killed ssh-agent $2 \
 #		|| { echo $(hostname) ssh-agent already died? 2>/dev/stderr ; exit 1 ;} ;}
 
+# bash dependant sfx... that wasn't intended, it may be ported to POSIX later
 sfx () { # source file(s) (unless -n), export the functions each defined and its set column-0 variables
 #
 # rev 6aeeb8e9 20261106 213641 PST Fri 09:36 PM 06 Nov 2026
@@ -490,15 +493,29 @@ set -o pipefail  # a pipeline's status is its last nonzero member, else 0
 
 # ssh agent: one per user per host at a fixed socket, reused by every shell (new terminals,
 #   spawned logins, tmux panes, and execs from first_bash or _env); nothing kills it at logout.
-#   keys expire after ${ssh_key_life:-3h} (set ssh_key_life in .profile.local, ssh-agent -t
-#   format: 3600, 90m, 12h); the next shell after expiry asks for the passphrase once.
+#   ssh_key_life (exported; default 12h; ssh-agent -t format: 3600, 90m, 12h): how long an added
+#   key stays usable; set it in .profile.local; the agent and every ssh-add here use it, so a new
+#   value applies at the next add without restarting the agent; after expiry the next shell asks
+#   for the passphrase once.
+#   ssh_agent_keys: name of a Host block in ~/.ssh/config whose IdentityFile lines are the login
+#   keys; ssh -G resolves it as ssh would (Host * and Match blocks included); unset: ssh-add
+#   default keys. eg in ~/.ssh/config, then ssh_agent_keys=agent-keys in .profile.local:
+#     Host agent-keys                           # a name only, never connected to
+#         IdentityFile "~/.ssh/odd key-A"       # quote names with spaces
+#         IdentityFile ~/.ssh/k.B@host
 #   socket directory ${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER}: local disk (NFS homes may refuse
 #   sockets); created mode 700 when absent; an existing one must already be a directory owned
 #   by $USER, not a symlink, mode 700 (never changed here), or no agent is started there.
-#   a forwarded (ssh -A) or inherited agent that answers is used as is, keys never added to it.
+#   ssh_agent_own (default 1): an inherited agent is used only when it is this fixed one, or an
+#   OpenSSH socket (*/ssh-*/agent.*: forwarded by ssh -A, or an ssh-agent started by hand), used
+#   as is with no keys added; a desktop or system agent (eg a launchd or keyring socket) is set
+#   aside for the fixed one; ssh_agent_own=0: use any agent that answers, as is.
 #   ssh-add -l status: 0 keys, 1 no keys, 2 no agent; 127 (no ssh-add) does nothing
+export ssh_key_life=${ssh_key_life:-12h}
 _sx_ad=${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER} ; _sx_ad=${_sx_ad%/} ; _sx_hn=${HOSTNAME%%.*}
-_sx_as=$_sx_ad/agent.$_sx_hn.sock _sx_ap= _sx_st=0
+_sx_as=$_sx_ad/agent.$_sx_hn.sock _sx_ap= _sx_st=0 _sx_fp= _sx_f= _sx_pf= _sx_p= _sx_cf= ; _sx_k=()
+[ "${ssh_agent_own:-1}" = 0 ] || case ${SSH_AUTH_SOCK-} in            # set aside a desktop or system agent
+  "$_sx_as"|*/ssh-*/agent.*) ;; *) unset SSH_AUTH_SOCK ;; esac
 ssh-add -l >/dev/null 2>&1 ; _sx_st=$?
 [ $_sx_st != 2 ] || {                                                  # nothing answers: try the fixed socket
   [ -e "$_sx_ad" ] || mkdir -m 700 "$_sx_ad"
@@ -515,13 +532,28 @@ ssh-add -l >/dev/null 2>&1 ; _sx_st=$?
     && kill "$_sx_ap" 2>/dev/null || :
   rm -f -- "$_sx_ad/agent.$_sx_hn.sock"                                 # socket left by a dead agent
   printf '%s' "User ${USER}@${HOSTNAME}: "
-  eval "$(ssh-agent -a "$_sx_as" -t "${ssh_key_life:-3h}")" \
+  eval "$(ssh-agent -a "$_sx_as" -t "$ssh_key_life")" \
     && printf '%s\n' "$SSH_AGENT_PID" > "$_sx_ad/agent.$_sx_hn.pid" && _sx_st=1
   tput sgr0
   }
-# our agent without keys (new, or keys expired): passphrase once per key life
-[ $_sx_st != 1 ] || [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || ssh-add -q || :
-unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st
+# our agent: add only the keys it lacks (new agent, or a key expired), in one ssh-add, so the
+#   passphrase is asked once per key life and never for a key still loaded; loaded keys are
+#   matched by fingerprint (ssh-keygen -lf key.pub, else the key file itself)
+[ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || [ -n "${ssh_agent_keys-}" ] || [ $_sx_st != 1 ] \
+  || ssh-add -q -t "$ssh_key_life" || :                                 # no key block named: default keys
+[ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || [ -z "${ssh_agent_keys-}" ] || {
+  _sx_cf=$(ssh -G "$ssh_agent_keys" 2>&1) || chkerr "ssh_agent_keys: ssh -G '$ssh_agent_keys': $_sx_cf"
+  _sx_fp=$(ssh-add -l 2>/dev/null) || :                                # loaded: "bits SHA256:fp comment (type)"
+  while read -r _sx_p _sx_f ; do
+    [ "$_sx_p" = identityfile ] || continue                             # ssh -G: lowercase keyword, then value
+    _sx_f=${_sx_f/#\~\//$HOME/} ; _sx_f=${_sx_f/#%d\//$HOME/} ; _sx_p= ; _sx_pf=$_sx_f.pub
+    [ -r "$_sx_pf" ] || _sx_pf=$_sx_f
+    [ -r "$_sx_f" ] || { chkwrn "ssh_agent_keys '$ssh_agent_keys': key '$_sx_f' not readable" ; continue ;}
+    read -r _ _sx_p _ < <(ssh-keygen -lf "$_sx_pf" 2>/dev/null) || :
+    [[ -n $_sx_p && $_sx_fp == *" $_sx_p "* ]] || _sx_k+=("$_sx_f")   # unknown fingerprint: add it
+  done <<< "$_sx_cf"
+  [ ${#_sx_k[@]} = 0 ] || ssh-add -q -t "$ssh_key_life" -- "${_sx_k[@]}" || : ;}
+unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st _sx_fp _sx_f _sx_pf _sx_p _sx_k _sx_cf
 
 # agent maintenance (comments only), from any shell using the login agent:
 #   reset a key's clock, or give it a new lifetime: add it again; the agent replaces the loaded
@@ -529,8 +561,8 @@ unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st
 #   remove one key / every key                     ssh-add -d ~/.ssh/id_ed25519 / ssh-add -D
 #   suspend without removing, then resume          ssh-add -x / ssh-add -X   (lock passphrase)
 #   list loaded keys (remaining life is not shown) ssh-add -l
-#   new default lifetime for keys added later: set ssh_key_life in .profile.local, then stop the
-#   agent; the next login starts it with the new value
+#   a new ssh_key_life applies to the next add here; the agent's own default (for keys added by
+#   hand without -t) changes only when it restarts: stop it and the next login starts it again
 #     kill "$(cat "${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER}/agent.${HOSTNAME%%.*}.pid")"
 
 # batch agent (recipe, comments only): a long running job that connects to remote hosts gets its
