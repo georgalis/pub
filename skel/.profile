@@ -493,7 +493,7 @@ set -o pipefail  # a pipeline's status is its last nonzero member, else 0
 
 # ssh agent: one per user per host at a fixed socket, reused by every shell (new terminals,
 #   spawned logins, tmux panes, and execs from first_bash or _env); nothing kills it at logout.
-#   ssh_key_life (exported; default 12h; ssh-agent -t format: 3600, 90m, 12h): how long an added
+#   ssh_key_life (exported; default 2h; ssh-agent -t format: 3600, 90m, 12h): how long an added
 #   key stays usable; set it in .profile.local; the agent and every ssh-add here use it, so a new
 #   value applies at the next add without restarting the agent; after expiry the next shell asks
 #   for the passphrase once.
@@ -511,7 +511,7 @@ set -o pipefail  # a pipeline's status is its last nonzero member, else 0
 #   as is with no keys added; a desktop or system agent (eg a launchd or keyring socket) is set
 #   aside for the fixed one; ssh_agent_own=0: use any agent that answers, as is.
 #   ssh-add -l status: 0 keys, 1 no keys, 2 no agent; 127 (no ssh-add) does nothing
-export ssh_key_life=${ssh_key_life:-12h}
+export ssh_key_life=${ssh_key_life:-2h}
 _sx_ad=${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER} ; _sx_ad=${_sx_ad%/} ; _sx_hn=${HOSTNAME%%.*}
 _sx_as=$_sx_ad/agent.$_sx_hn.sock _sx_ap= _sx_st=0 _sx_fp= _sx_f= _sx_pf= _sx_p= _sx_cf= ; _sx_k=()
 [ "${ssh_agent_own:-1}" = 0 ] || case ${SSH_AUTH_SOCK-} in            # set aside a desktop or system agent
