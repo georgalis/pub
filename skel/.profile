@@ -60,7 +60,7 @@ path_prepend(){ # put each existing absolute directory arg first in PATH, resolv
 
 first_bash () { # exec the first bash in PATH iff newer than this bash, no active jobs
   # rev 6b2070b8 20261214 -- version probe runs under env -i, as the exec does: a bash that
-  #   cannot start in the stripped environment (eg missing LD_LIBRARY_PATH) is never chosen
+  #   cannot start in the stripped environment is never chosen
   # rev 6b1d94c4 20261212 -- POSIX parse (no process substitution, no (( ))), so it can sit
   #   above the shell dispatch where every shell reads it; called only from bash
   # rev 6b0b5005 20261128 -- improve verbosity
@@ -514,23 +514,23 @@ set -o pipefail  # a pipeline's status is its last nonzero member, else 0
 export ssh_key_life=${ssh_key_life:-2h}
 _sx_ad=${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER} ; _sx_ad=${_sx_ad%/} ; _sx_hn=${HOSTNAME%%.*}
 _sx_as=$_sx_ad/agent.$_sx_hn.sock _sx_ap= _sx_st=0 _sx_fp= _sx_f= _sx_pf= _sx_p= _sx_cf= ; _sx_k=()
-[ "${ssh_agent_own:-1}" = 0 ] || case ${SSH_AUTH_SOCK-} in            # set aside a desktop or system agent
+[ "${ssh_agent_own:-1}" = 0 ] || case ${SSH_AUTH_SOCK-} in     # set aside a desktop or system agent
   "$_sx_as"|*/ssh-*/agent.*) ;; *) unset SSH_AUTH_SOCK ;; esac
 ssh-add -l >/dev/null 2>&1 ; _sx_st=$?
-[ $_sx_st != 2 ] || {                                                  # nothing answers: try the fixed socket
+[ $_sx_st != 2 ] || {                                          # nothing answers: try the fixed socket
   [ -e "$_sx_ad" ] || mkdir -m 700 "$_sx_ad"
   [ -d "$_sx_ad" ] && [ ! -h "$_sx_ad" ] && [ -O "$_sx_ad" ] && [[ $(ls -ld "$_sx_ad") == drwx------* ]] \
     && { SSH_AUTH_SOCK=$_sx_as ; export SSH_AUTH_SOCK ; ssh-add -l >/dev/null 2>&1 ; _sx_st=$? ;} \
     || chkerr "ssh-agent: '$_sx_ad' is not a private directory of $USER, no agent started"
   }
-[ $_sx_st != 2 ] || [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || {          # fixed socket dead or absent: (re)start there
+[ $_sx_st != 2 ] || [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || {  # fixed socket dead or absent: (re)start there
   tput dim
   echo $(ps -U "$(id -u)" -o pid= -o comm= | awk 'BEGIN{print "agents:"} $2 ~ /(^|\/)ssh-agent$/ {print $1}')
   # an agent whose socket vanished (eg a tmp cleaner) still runs: stop it so one agent remains
   [ ! -r "$_sx_ad/agent.$_sx_hn.pid" ] || read -r _sx_ap < "$_sx_ad/agent.$_sx_hn.pid" || :
   [[ $_sx_ap =~ ^[0-9]+$ ]] && [[ $(ps -p "$_sx_ap" -o comm= 2>/dev/null) == *ssh-agent ]] \
     && kill "$_sx_ap" 2>/dev/null || :
-  rm -f -- "$_sx_ad/agent.$_sx_hn.sock"                                 # socket left by a dead agent
+  rm -f -- "$_sx_ad/agent.$_sx_hn.sock"                        # socket left by a dead agent
   printf '%s' "User ${USER}@${HOSTNAME}: "
   eval "$(ssh-agent -a "$_sx_as" -t "$ssh_key_life")" \
     && printf '%s\n' "$SSH_AGENT_PID" > "$_sx_ad/agent.$_sx_hn.pid" && _sx_st=1
@@ -540,17 +540,17 @@ ssh-add -l >/dev/null 2>&1 ; _sx_st=$?
 #   passphrase is asked once per key life and never for a key still loaded; loaded keys are
 #   matched by fingerprint (ssh-keygen -lf key.pub, else the key file itself)
 [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || [ -n "${ssh_agent_keys-}" ] || [ $_sx_st != 1 ] \
-  || ssh-add -q -t "$ssh_key_life" || :                                 # no key block named: default keys
+  || ssh-add -q -t "$ssh_key_life" || :                        # no key block named: default keys
 [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || [ -z "${ssh_agent_keys-}" ] || {
   _sx_cf=$(ssh -G "$ssh_agent_keys" 2>&1) || chkerr "ssh_agent_keys: ssh -G '$ssh_agent_keys': $_sx_cf"
-  _sx_fp=$(ssh-add -l 2>/dev/null) || :                                # loaded: "bits SHA256:fp comment (type)"
+  _sx_fp=$(ssh-add -l 2>/dev/null) || :                        # loaded: "bits SHA256:fp comment (type)"
   while read -r _sx_p _sx_f ; do
-    [ "$_sx_p" = identityfile ] || continue                             # ssh -G: lowercase keyword, then value
+    [ "$_sx_p" = identityfile ] || continue                    # ssh -G: lowercase keyword, then value
     _sx_f=${_sx_f/#\~\//$HOME/} ; _sx_f=${_sx_f/#%d\//$HOME/} ; _sx_p= ; _sx_pf=$_sx_f.pub
     [ -r "$_sx_pf" ] || _sx_pf=$_sx_f
     [ -r "$_sx_f" ] || { chkwrn "ssh_agent_keys '$ssh_agent_keys': key '$_sx_f' not readable" ; continue ;}
     read -r _ _sx_p _ < <(ssh-keygen -lf "$_sx_pf" 2>/dev/null) || :
-    [[ -n $_sx_p && $_sx_fp == *" $_sx_p "* ]] || _sx_k+=("$_sx_f")   # unknown fingerprint: add it
+    [[ -n $_sx_p && $_sx_fp == *" $_sx_p "* ]] || _sx_k+=("$_sx_f") # unknown fingerprint: add it
   done <<< "$_sx_cf"
   [ ${#_sx_k[@]} = 0 ] || ssh-add -q -t "$ssh_key_life" -- "${_sx_k[@]}" || : ;}
 unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st _sx_fp _sx_f _sx_pf _sx_p _sx_k _sx_cf
@@ -587,5 +587,5 @@ unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st _sx_fp _sx_f _sx_pf _sx_p _sx_k _sx_cf
 tput dim
 echo "User ${USER}@${HOSTNAME}: "
 tput bold
-ssh-add -l 2>/dev/null | awk '/^[0-9]+ / {$1="";$2=""; print}' || true   # key lines; no-agent, no-key messages dropped
+ssh-add -l 2>/dev/null | awk '/^[0-9]+ / {$1="";$2=""; print}' ||: # key lines; no-agent, no-key messages dropped
 tput sgr0
