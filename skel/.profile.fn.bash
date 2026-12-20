@@ -1,46 +1,53 @@
 #!/usr/bin/env bash
+#
+# Sundry functions, and commensurate alias, env, for bash compatible shells
+#
+# (c) 2004-2026 George Georgalis <george@iuxta.com> Unlimited use with attribution.
 
-# (c) 2004-2025 George Georgalis <george@galis.org> unlimited use with this notice
-#
-# Sundry functions, and commensurate alias, env.
-#
-# For bash compatible shells
-#
-# https://github.com/georgalis/pub/blob/main/sub/fn.bash
-
-cmdloc () { # report fn definition line/file and/or which -a matches
+cmdloc () { # report how bash resolves each name: alias, keyword, function file:line, builtin, PATH files
+  # rev 6b223e70 20261215 233200 PST Tue 11:32 PM 15 Dec 2026 --- type -at order, -h, multi-name, hash check, no eval
   # rev 6aa5b01c 20260912 130340 PDT Sat 01:03 PM 12 Sep 2026
   # org 6aa5839c 20260912 095348 PDT Sat 09:53 AM 12 Sep 2026
-  # locate a function definition, shell resolution, and every script match for a name
-  local prev first path found=0
-  read -r prev < <(shopt -p extdebug)
-  shopt -s extdebug
-  declare -F "$1" && found=1
-  eval "$prev"
-  read -r first < <(command -v "$1" 2>/dev/null)
-  [ -n "$first" ] && { printf 'command: %s\n' "$first" ; found=1 ;}
-  while read -r path; do
-    [ "$path" = "$first" ] && continue
-    printf 'script: %s\n' "$path"
-    found=1
-    done < <(type -P -a "$1" 2>/dev/null)
-  [ "$found" -eq 1 ] || { printf 'cmdloc: %s: not found\n' "$1" >&2; return 1 ;}
-  } # 6aa5b01c
+  local n= k= p= f= ln= src= h= xd=0 rc=0 ; local -a kinds=() paths=()
+  local u='usage: cmdloc [-h] name ...
+  one line per definition, in bash resolution order; the first line is what runs
+    alias: name=def   keyword: name   function: file:line   builtin: name
+    file: path (every PATH match)   hashed: path (only when the hash differs from PATH)
+  function file "main" or "environment" = not from a file (interactive, -c, export)
+  aliases record no source file; grep startup files for them
+  status: 0 all found, 1 any not found, 2 usage'
+  [ "${1-}" != -h ] || { printf '%s\n' "$u" ; return 0 ;}
+  [ $# -gt 0 ] || { printf '%s\n' "$u" >&2 ; return 2 ;}
+  # declare -F reports line and file only under extdebug; restore prior state after
+  shopt -q extdebug && xd=1 ||: ; shopt -s extdebug
+  for n in "$@" ; do mapfile -t kinds < <(type -at -- "$n" 2>/dev/null)
+    [ ${#kinds[@]} -gt 0 ] || { printf 'cmdloc: %s: not found\n' "$n" >&2 ; rc=1 ; continue ;}
+    for k in "${kinds[@]}" ; do case $k in              # file entries handled below with paths
+      alias) printf 'alias: %s=%s\n' "$n" "${BASH_ALIASES[$n]}" ;;
+      function) read -r f ln src < <(declare -F -- "$n") ; printf 'function: %s:%s\n' "$src" "$ln" ;;
+      keyword|builtin) printf '%s: %s\n' "$k" "$n" ;;
+      esac ; done
+    # type -ap walks PATH, skipping the hash; type -P -a returns only a hashed path (bash 5.2)
+    mapfile -t paths < <(type -ap -- "$n" 2>/dev/null)
+    [ ${#paths[@]} -eq 0 ] || { printf 'file: %s\n' "${paths[@]}"
+      h= ; read -r h < <(hash -t -- "$n" 2>/dev/null) ||:
+      [ -z "$h" ] || [ "$h" = "${paths[0]}" ] || printf 'hashed: %s\n' "$h" ;}
+    done
+  [ "$xd" -eq 1 ] || shopt -u extdebug
+  return $rc
+  } # cmdloc
+
 
 _help_skel() {
   cat 1>&2 <<'eof'
 >>>---
   eval "$(curl -fsSL --insecure \
     https://raw.githubusercontent.com/georgalis/pub/main/skel/.profile)"
-  export -f devnul stderr chkstd chkwrn logwrn chkerr logerr chktrue sfx
+  export -f devnul stderr chkstd chkwrn logwrn chkerr logerr chktrue
 ---<<<
 eof
   }
 
-# one confusion at a time,
-# ~/.profile.local  from ~/.profile
-# ~/sub/sub/fn.bash from ~/.profile.local
-# sfx "$HOME/sub/fn.bash" "(678007bd)" || { return 2 ; exit 3 ;}
 declare -f chktrue >/dev/null 2>&1 || { _help_skel ; return 2 ; exit 3 ;}
 
 [ "${SHELL##*/}" = "bash" ] && { # rev 67800555-20250109_092011
@@ -73,30 +80,6 @@ declare -f chktrue >/dev/null 2>&1 || { _help_skel ; return 2 ; exit 3 ;}
       SSH_AGENT_ENV="$SSH_AGENT_ENV" \
       '"${SHELL} -l"
     } # _env Apr 3, 2023 sub/fn.bash
-
-#x first_bash () { # identify the first bash in PATH and switch if different
-#x   # rev 6780052b-20250109_091929
-#x   # in addition to exec bash as needed, first_bash manages some env as well
-#x   read -r bash_path < <(command -v bash) ; export bash_path
-#x   # if running bash, and bash_path is different, switch, iff no active jobs.
-#x   ps | grep "^[ ]*$$ " | grep bash >/dev/null 2>&1 \
-#x     && { test -x $bash_path \
-#x       && { expr "$("$bash_path" --version)" \
-#x         : "GNU bash, version ${BASH_VERSINFO[0]}\.${BASH_VERSINFO[1]}\.${BASH_VERSINFO[2]}(${BASH_VERSINFO[3]})-${BASH_VERSINFO[4]} (${BASH_VERSINFO[5]})" >/dev/null \
-#x         || { tput sgr0 ; chkerr "$(jobs -l)" \
-#x           && exec env -i TERM="$TERM" COLORTERM="$COLORTERM" \
-#x             SHELL="${bash_path}" HOME="$HOME" LOGNAME="$LOGNAME" USER="$USER" \
-#x             SSH_AGENT_PID="$SSH_AGENT_PID" SSH_AUTH_SOCK="$SSH_AUTH_SOCK" \
-#x             SSH_AGENT_ENV="$SSH_AGENT_ENV" \
-#x             verb="$verb" verb2="$verb2" verb3="$verb3" \
-#x             "$bash_path" -l ;} # exec replace shell, if BASH_VERSINFO doesn't match
-#x         } && { echo "<>< $bash_path ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}.${BASH_VERSINFO[2]}(${BASH_VERSINFO[3]})-${BASH_VERSINFO[4]}" ;} \
-#x       || return 1 # exec failed...
-#x       } || true # not bash, OR bash_path unavailable OR same version
-#x   } # first_bash Apr 3, 2023 sub/fn.bash
-#x # this is only invoked when sourced from profile, but as a function
-#x # it is more easily referenced
-#x first_bash
 
 [ "$BASH_VERSION" = '3.2.57(1)-release' ] && { chkerr "Darwin bash fails validation, cannot load functions, install newer bash" ; return 1 ;}
 
@@ -142,43 +125,11 @@ validex () { #:> validate executable, compare unit hash vs operation env hash
     return 1 ;}
     } # validex 64399fcb 20230414 1147 Fri 14 Apr PDT
 
-#0 validfn () { #:> validate function, compare unit hash vs operation env hash
-#0     # DEPRECATED, use vfn below instead
-#0     [ "$1" ] || {
-#0       cat 1>&2 <<-EOF
-#0 		#:: $FUNCNAME {function}        ; returns {function-name} {hash}
-#0 		#:: $FUNCNAME {function} {hash} ; return no error, if hash match
-#0 		#:: the former is intended to provide data for the latter
-#0 		#:: env hashfn= to set the hashing function, "%08x %8x %s\n" cksum program
-#0 		EOF
-#0       return 1 ;}
-#0     ps | grep "^[ ]*$$ " | grep bash >/dev/null 2>&1 || { echo ">>> $0 : Not bash shell (62af847c) <<<" >&2 ; return 1 ;}
-#0     local _hashfn=''
-#0     [ "$hashfn" ] || { _hashfn () { declare -f "$1" | printf "%s %08x %08x\n" "$1" $(cksum) ;} && _hashfn="_hashfn" ;}
-#0     [ "$_hashfn" ] || _hashfn="$hashfn" # for env sanity... use crypto hash for security...
-#0     local fn="$(sed  -e 's/#.*//' -e 's/^[ ]*//' -e 's/[ ]*$//' -e '/^$/d' <<<"$1")"
-#0     [ "$fn" ] || return 0 # drop comments
-#0     shift || true
-#0     local sum="$fn $*"
-#0     local check="$( "$_hashfn" "$fn" )"
-#0     [ "$*" ] || { echo "$check" ; return 0 ;} # provide hash data if none given to check
-#0     [ "$sum" = "$check" ] || { # report hash data discrepancies on failed check
-#0     cat 1>&2 <<-EOF
-#0 		>>>---
-#0 		$FUNCNAME error :
-#0 		 unit:'$sum'
-#0 		  env:'$check'
-#0 		<<<---
-#0 		EOF
-#0     return 1 ;}
-#0     } # validfn
-    
-# only use vfn the openssl based validfn replacement
 # #
 # # Now that validfn is defined, run the framework on expected functions...
 # #
 # # eg first, generate hashes of known functions...
-# #   for f in devnul stderr chkstd chkwrn logwrn chkerr logerr chktrue chkexit logexit sfx validfn ; do validfn $f ; done
+# #   for f in devnul stderr chkstd chkwrn logwrn chkerr logerr chktrue chkexit logexit validfn ; do validfn $f ; done
 # #
 # # then run validfn on that data to report if the functions have ever change
 # # print help if hash unit does not match hash from env --insecure
@@ -194,7 +145,6 @@ validex () { #:> validate executable, compare unit hash vs operation env hash
 # chkerr 4f18299d 0000005b
 # logerr 2db98372 0000005e
 # chktrue 1f11f91d 0000005c
-# sfx c20a9040 000002f7
 # validfn 6fcde5cc 0000046d
 # EOF
 
@@ -238,7 +188,7 @@ vfn () { #:> verify function against shake256 xoflen hash, or generate hash
 # Now that vfn is defined, qualify .profile baseline functions
 # against 384-bit reference hash (xoflen=48); raise help on error.
 # Gather reference hash data:
-#   for f in devnul stderr chkstd chkwrn logwrn chkerr logerr chktrue sfx validfn vfn ; do xoflen=48 vfn $f ; done
+#   for f in devnul stderr chkstd chkwrn chkerr chktrue chkexit logwrn logerr logexit vfn ; do xoflen=48 vfn $f ; done
 # then run vfn with xoflen=3 with against reference hash data, for a
 # lightweight 24-bit qualification of the functions, from the reference
 # hash data, ---for more frequent integrity checks, based on stronger
@@ -254,7 +204,6 @@ logwrn   1775beeee82daa381b314944b9a1963381c9291bbc9884ef27ce99cb762a80a7bb8f5c0
 logerr   8420e3638ccde6b2c86820d4460e059edcfcb00e2f3ba065e5270bf57e66abce058c88ea95168f3345539ea536abad79
 chktrue  e21b7d3bc5b6f54282e5382999ac53cf4786ff2c77c59d70a11576abd4876b2da9bc548133c59743bcd0a4bd3db56784
 vfn      1fb48802cdc5f8b8965a549bc7b893bcbeb36e609f4807aa444a94494b281b468b95d55a359333db0800f1b37ab815cc
-sfx      e331cc846a809747930c117bcb20457169f181a4d09a07b0e3ebdf526ae8e2e15ad6a22f9f470152fd31b8db7bc59d6d
 EOF
 
 # fortify the shell with git alias
@@ -499,38 +448,6 @@ ctt () { #:> always truncate lines to width
     } # ct formally cattrunc
 
 _mksymdir () { # symlink directories named _* into {arg1}/_
-  # rev 68ec2900 20251012 151736 PDT Sun 03:17 PM 12 Oct 2025
-  # org 68bc9211 20250906 125705 PDT Sat 12:57 PM 6 Sep 2025
-  local a= base=
-  [ "$1" ] || { cat <<eof
-  $FUNCNAME : symlink directories named _* into "{arg1}/_/"
-  sans their leading '_' while pruning the search on them;
-  previous symlinks are removed, duplicates are not symlinked
-  and recorded in {arg1}/_/duplicate.err
-  68ec254f 20251012 150141
-eof
-  return 1 ;}
-  ( cdphy "$1" || { chkerr "not a directory: '$1' (687c45fe)" ; return 1 ;}
-    rm -rf "_/%%" && mkdir -p "_/%%" # reset tmp directory
-    cd _
-    uniq -d < <(sort < <(sed -e 's|.*/|/|' -e 's|$|$|' < <(find -L .. -type d -name _\* -prune ))) \
-      >./duplicate.err # record duplicates as regex for exclusion
-    while IFS= read a ; do
-      base=${a##*/} ; base=${base#_}
-      ln -s "$a" "./%%/$base"
-      touch -hr "$a" "./%%/$base"
-      # filter the duplicates, and also the target directory from the find
-      done < <(sed -e '/^\.\.\/_/d' < <(grep -vf ./duplicate.err < <(find -L .. -type d -name _\* -prune)))
-    find ./duplicate.err -empty -exec rm {} \; # delete the error file if empty
-    cd ..
-    find ./_ -mindepth 1 -maxdepth 1 -type l -exec rm {} \; # remove prior symlinks
-    find ./_/%% -type l -exec mv {} ./_ \;
-    rm -rf ./_/%%
-    find ./_ -maxdepth 1 -type l -exec readlink {} \; >>_/link.log \
-      && sort -u ./_/link.log >./_/link.log~ && mv -f ./_/link.log~ ./_/link.log
-  ) ;} # rev 68ec2900
-
-_mksymdir () { # symlink directories named _* into {arg1}/_
   # rev 6aa58da0 20260912 103622 PDT Sat 10:36 AM 12 Sep 2025
   # rev 68ec2900 20251012 151736 PDT Sun 03:17 PM 12 Oct 2025
   # org 68bc9211 20250906 125705 PDT Sat 12:57 PM 6 Sep 2025
@@ -569,268 +486,6 @@ eof
     find ./_ -maxdepth 1 -type l -exec readlink {} \; >>_/link.log \
       && sort -u ./_/link.log >./_/link.log~ && mv -f ./_/link.log~ ./_/link.log
   ) ;} # rev 6aa58da0
-
-_youtube_comment_unflatten () { # convert comment text from _youtube_json2txt to ascii formatted
-    # echo -e "$( yq -r . )" ... subshell, no \" and no utf
-    awk '
-    BEGIN {
-        FS = OFS = ""
-        escape["\\"] = "\\"
-        escape["a"] = "\a"
-        escape["b"] = "\b"
-        escape["f"] = "\f"
-        escape["n"] = "\n"
-        escape["r"] = "\r"
-        escape["t"] = "\t"
-        escape["v"] = "\v"
-        escape["\""] = "\""
-    }
-    {
-        line = $0
-        result = ""
-        for (i = 1; i <= length(line); i++) {
-            if (substr(line, i, 1) == "\\") {
-                i++
-                char = substr(line, i, 1)
-                if (char in escape) {
-                    result = result escape[char]
-                } else if (char == "x") {
-                    hex = substr(line, i+1, 2)
-                    result = result sprintf("%c", strtonum("0x" hex))
-                    i += 2
-                } else if (char == "0") {
-                    oct = substr(line, i, 3)
-                    result = result sprintf("%c", strtonum("0" oct))
-                    i += 2
-                } else {
-                    result = result char
-                }
-            } else {
-                result = result substr(line, i, 1)
-            }
-        }
-        print result
-    }
-    '
-    } # _youtube_comment_unflatten 20230323
-_youtube_comment_unflatten () { # convert comment text from _youtube_json2txt to ascii formatted
-    # echo -e "$( yq -r . )" ... subshell, no \" and no utf
-    yq -r 'to_entries[] | .value'
-    } # _youtube_comment_unflatten 20230323
-
-
-
-
-# 20201216
-formfile () { # create a f2rb2mp3 command to render the file, given the input filename
-    # use case:
-    #
-    # for a given rendered file
-    #     001-Leclair_Op9-2_Flute_Sonata-E-Min^fJwnsyEtkK0.opus-t0.87-p1-c3-F-ss4795-to5790-v1db.mp3
-    #
-    # decompose into rendering command line for parameters
-    #
-    #   p=2 formfile 001-Leclair_Op9-2_Flute_Sonata-E-Min_^fJwnsyEtkK0.opus-t0.87-p1-c3-F-ss4795-to5790-v1db.mp3
-    #
-    #   ss=4795 to=5790 t=0.87 p=1 c=3 F=y v=1db '' p=2 c=r3 cmp=parc v=4db f2rb2mp3 '@/_^fJwnsyEtkK0.opus' 001-Leclair_Op9-2_Flute_Sonata-E-Min
-    #
-    # first group of parameters are taken from the filename
-    # the parameters between '' and f2rb2mp3 are from the shell env
-    # duplicate param settings, the last parameter provided to f2rb2mp3 wins
-    # if a source file is not found, the expected path is provided
-    #
-    [ "$1" = "-h" -o "$1" = "--help" ] && {
-        chkwrn "Usage, for args (or per line stdin) decompose"
-        chkwrn "each filename into a rendering command."
-        return 0 ;} || true
-    local fs="$1" ; shift || true
-    local verb="${verb:-devnul}"
-    while [ $# -gt 0 ] ; do fs="$(printf "%s\n%s\n" "$fs" "$1")" ; shift || true ; done
-    [ "$fs" ] || fs="$(cat)"
-    local orig='' sortargs='' parm='' origfiles=''
-    echo "$fs" | while IFS= read _fpath ; do # filepath list
-        local _fname="${_fpath##*/}" # basename
-        $verb2 "${_fname}"
-        local ext='' id='' orig=''
-        local title="${_fname%%_^*}"
-        local ext="$(sed -e 's/_^[^.]*.//' -e 's/\..*//' -e 's/-.*//' <<<"_^${_fname##*_^}")" # expect _^ to proceed id, followed by dot orig ext,
-            # parm and transcoded extension, do the right thing on no parm or no transcoded extension (_^id.ext[-parm][.ext]$)
-        local id="$(sed "s/\.${ext}.*//" <<<"${_fname##*_^}")"                  # id between "_^" and ".{ext}"
-        local path ; expr "$_fpath" : ".*/" >/dev/null && path="${_fpath%/*}" || path="." # dirname input file
-                            origfiles="$(find $(find "$path"    -name \@) -maxdepth 1 -type f -name \*${id}\* 2>/dev/null | head -n1 )" # search @ directories
-      # [ "$origfiles" ] || origfiles="$(find $(find "$path/.." -name \@) -maxdepth 1 -type f -name \*${id}\* 2>/dev/null | head -n1 )" # search more @ directories
-      # local origfiles="$(find $(find "$path" "$path/.." -name \@) -maxdepth 1 -type f -name \*${id}\* 2>/dev/null )" # search nearby @ directories
-        # first inode found is usually the best choice OR set expected path in quote, as reference
-        [ "$origfiles" ] && orig="$(awk 'NR==1' <<<"${origfiles}")" || orig="'@/_^${id}.${ext}'"
-        # decode f2rb2mp3 arguments
-        local args="$(sed -E -e "
-            s/.*\.${ext}//
-            s/.mp3$//
-            s/-(ckb|hrn|cps|par)/ cmp=\1/
-            s/-(bhz|chz)/ f=\1/
-            s/-rev/ rev=y/
-            s/-ss/ ss=/
-            s/-to/ to=/
-            s/-r3/ c=r3/
-            s/-t/ t=/
-            s/-p/ p=/
-            s/-f/ f=/
-            s/-F/ F=y/
-            s/-cf/ cf=y/
-            s/-c/ c=/
-            s/-v/ v=/
-            s/-ln//
-            s/-off/ off=/
-            s/-tp/ tp=/
-            s/-lra/ lra=/
-            s/-i/ i=/
-            " <<<"_^${_fname##*_^}" | tr ' ' '\n')"
-        local sortargs=''
-        for parm in ss= to= t= p= f= c= F= CF= off= tp= lra= i= cmp= v= ; do
-            sortargs="$sortargs $(grep "^$parm" <<<"$args")"
-            done
-        sortargs="$(tr ' ' '\n' <<<"$sortargs" | sed '/^$/d')" # one arg per line
-        # filename parsing phase complete
-        # for output
-        # print parm from filename
-        # also print known parm from env if it is different than filename parm
-        # result parsed and env parameters printed if different, last (env) parm wins
-        args=' '
-        [ "$ss"  ] && { grep "ss=$ss"   >/dev/null <<<"$sortargs" || args="$args ss=$ss"    ;}
-        [ "$to"  ] && { grep "to=$to"   >/dev/null <<<"$sortargs" || args="$args to=$to "   ;}
-        [ "$t"   ] && { grep "t=$t"     >/dev/null <<<"$sortargs" || args="$args t=$t "     ;}
-        [ "$p"   ] && { grep "p=$p"     >/dev/null <<<"$sortargs" || args="$args p=$p "     ;}
-        [ "$f"   ] && { grep "f=$f"     >/dev/null <<<"$sortargs" || args="$args f=$f "     ;}
-        [ "$c"   ] && { grep "c=$c"     >/dev/null <<<"$sortargs" || args="$args c=$c "     ;}
-        [ "$F"   ] && { grep "F=$F"     >/dev/null <<<"$sortargs" || args="$args F=$F "     ;}
-        [ "$CF"  ] && { grep "CF=$CF"   >/dev/null <<<"$sortargs" || args="$args CF=$CF "   ;}
-        [ "$off" ] && { grep "off=$off" >/dev/null <<<"$sortargs" || args="$args off=$off " ;}
-        [ "$tp"  ] && { grep "tp=$tp"   >/dev/null <<<"$sortargs" || args="$args tp=$tp "   ;}
-        [ "$lra" ] && { grep "lra=$lra" >/dev/null <<<"$sortargs" || args="$args lra=$lra " ;}
-        [ "$i"   ] && { grep "i=$i"     >/dev/null <<<"$sortargs" || args="$args i=$i "     ;}
-        [ "$cmp" ] && { grep "cmp=$cmp" >/dev/null <<<"$sortargs" || args="$args cmp=$cmp " ;}
-        [ "$v"   ] && { grep "v=$v"     >/dev/null <<<"$sortargs" || args="$args v=$v "     ;}
-        # expr "$v" : ".* v=$v " >/dev/null # ...
-        args="$(tr ' ' '\n' <<<"$args" | sed '/^$/d' )"
-        for parm in ss= to= t= p= f= c= F= CF= off= tp= lra= i= cmp= v= ; do
-            sortargs="$sortargs $(grep "^$parm" <<<"$args")"
-            done
-        grep 'ss=' <<<"$sortargs" >/dev/null || sortargs="ss=0 $sortargs"
-        sortargs=$(tr '\n' ' ' <<<${sortargs} \
-            | sed -e '
-                s/^ [ ]*//
-                s/ [ ]*/ /g
-                s/ [ ]*$//
-                ' ) # <<< with no quotes removes the \n
-        echo "$sortargs f2rb2mp3 $orig $title"
-        done # a (filelist)
-    } # formfile 64d36229 20230809
-
-formfilestats () { # accept dir(s) as args, report unique formfile time and pitch stats from @ dir/*mp3
-  find $@ -maxdepth 1 -type f -name \*mp3 -not -name 0\* -not -name \*y \
-    | sed -E -e "
-      # for now delete volumes with old filename formats
-      /5d50-kindle-class/d
-      /5fb3-deja-muse/d
-      # flatten to time and pitch parameters
-      s/.*_\^[^.]*[^-]*-/-/
-      s/.mp3$//
-      s/-(ckb|hrn|cps|par)/ cmp=\1/
-      s/-(bhz|chz)/ f=\1/
-      s/-rev/ rev=y/
-      s/-ss/ ss=/
-      s/-to/ to=/
-      s/-t/ t=/
-      s/-p/ p=/
-      s/-f/ f=/
-      s/-F/ F=y/
-      s/-cf/ cf=y/
-      s/-r3/ c=r3/
-      s/-c/ c=/
-      s/-v/ v=/
-      s/-ln//
-      s/-off/ off=/
-      s/-tp/ tp=/
-      s/-lra/ lra=/
-      s/-i/ i=/
-      # squash to tempo and pitch parameters
-      s/[ ](cmp|rev|ss|to|F|cf|c|v|off|tp|lra|i)=[^ ]*/ /g
-      /^$/d
-      # fixup odd case
-      /t=/!s/^/t=1 /
-      /p=/!s/ f/ p=0 f/
-      /p=/!s/$/ p=0/
-    " \
-    | column -t \
-    | sort -n -t '=' -k 2 | uniq -c # sort result and count uniq
-  } # formfilestats 61ef60e8-20220124_183054
-
-# export c=100 ; rm -rf png/* ; for a in *Couperin-kbd*mp3 ; do b=$(sed -e 's/.*,//' <<<$a) ; echo $b ; done | sort | while read b ; do a=$(ls *$b) ; c=$(( ++c )) ; sox $a -n remix - trim 0 =3 -3 spectrogram -o png/${c},${a}.png ; echo -n .  ; done
-
-  # cd $link ;
- # rm -rf tmp/png && mkdir -p tmp/png
- # { export c=100 ; while read a ; do c=$(( ++c )) ; sox $a -n spectrogram -d 5 --o tmp/png/${c},${a}.png ; tmp/png/${c},${a}.png ; done }
-
-# export x=$(xs) ; find . -maxdepth 1 -name \*y4DCSsWXAog\*mp3 | sort -k2 -t'^' -V | { export b=100 ; while read a ; do b=$(( ++b )) ; sox $a -n spectrogram -d 5 -o tmp/png/${x}-${b},${a#./}.png ; echo "tmp/png/${x}-${b},${a#./}.png" ; done } | while read a ; do echo $a ; qffplay -hide_banner -loglevel error -top 52 $a || break 1 ; done
-# read xs < <(printf '%x\n' $EPOCHSECONDS) ; find . -maxdepth 1 -name \*y4DCSsWXAog\*mp3 | sort -k2 -t'^' -V | { while read a ; do sox $a -n spectrogram -d 5 -o tmp/png/${x},${a#./}.png ; echo "tmp/png/${x},${a#./}.png" ; done } | while read a ; do b=${a%.png} ; echo ${b#*,} ; ffplay -hide_banner -loglevel error -top 52 $a || break 1 ; done
-
-formfilespec () { # visual review of {link} audio heads/tails
- cd $link
-  # | awk '{a[i++]=$0} END {for (j=i-1; j>=0;) print a[j--] }' \
- # rev: 68f662cd 20251020 092643 PDT
- local count= last= id= track=0
- [[ "$1" =~ ^[0-9]+$ ]] && count=$1 || count=10
- export verb=chkwrn count track
- sed 's/.*_^//;s/\..*//' < <(ls *mp3) | sort -u | head -n $count | tail \
-  | { while read a ; do
-    find . -maxdepth 1 -name "*${a}*mp3" | sort -t'^' -k2 -V ; done ;} \
-  | while read a ; do
-    read id < <(sed 's/.*_^//;s/\..*//' <<<"$a")
-    [ "$last" ] || last="$id"
-    [ "$id" = "$last" ] && track=$((++track)) || { count=$((++count)) track=1 last="$id";}
-    sox $a -n spectrogram -d 160000s -o tmp/png/${a#./}.png &
-    sox $a -n spectrogram -S -7.5 -o tmp/png/${a#./}-.png
-    find . -maxdepth 1 -name "*${id}*mp3" | sort -t"^" -k2 -V | cat -n
-    echo "$track/$count ($id)"
-    formfile $a
-    ffplay -hide_banner -loglevel error -top 52 tmp/png/${a#./}.png || break 1
-    ffplay -hide_banner -loglevel error -top 52 tmp/png/${a#./}-.png || break 1
-    done
-  }
-
-formfile_spec_select () { # arg1=dir, arg2=id_offset (how many to skip)
- local dir="${1:-.}" offset="${2:-0}" count=10
- cd "$dir" || return 1
- sed 's/.*_^//;s/\..*//' < <(ls *mp3 2>/dev/null) | sort -u \
-  | tail -n +$((offset + 1)) | head -n $count \
-  | { while read id ; do
-      find . -maxdepth 1 -name "*${id}*mp3" | sort -t'^' -k2 -V
-    done ; }
-}
-
-formfile_render () { # stdin or args: file paths for spectrogram rendering
- local files=() d= id= last= track=0 count=0
- # accept stdin or args
- [ $# -gt 0 ] && { files=("$@") ;} || mapfile -t files
- export verb=chkwrn pc="$HOME/%/png-cues" count track
- mkdir -p "$pc"
- for a in "${files[@]}" ; do
-   read id < <(sed 's/.*_^//;s/\..*//' <<<"$a")
-   [ "$last" ] || last="$id"
-   [ "$id" = "$last" ] && track=$((++track)) || { count=$((++count)) ; track=1 ; last="$id" ;}
-   sox "$a" -n spectrogram -d 160000s -o "$pc/${a##*/}-a.png" &
-   sox "$a" -n spectrogram -S -7.5    -o "$pc/${a##*/}-b.png"
-   [[ "$a" =~ ".*/" ]] && d="${a%/*}" || d="." # dirname a
-   find "$d" -maxdepth 1 -name "*${id}*mp3" || break 1 | sort -t"^" -k2 -V || break 1 | cat -n
-   echo "$track/$count ($id)"
-   formfile "$a"
-   ffplay -hide_banner -loglevel error -top 52 "$pc/${a##*/}-a.png" || break 1
-   ffplay -hide_banner -loglevel error -top 52 "$pc/${a##*/}-b.png" || break 1
- done
-}
-
-# find -E ../640e-bside70/ -type f -regex '.*\.(m4a$|mp3$|opus$)' | awk 'BEGIN{srand()} {a[NR]=$0} END{for(i=NR;i>1;i--){j=int(rand()*(i))+1; t=a[j]; a[j]=a[i]; a[i]=t} for(i=1;i<=NR;i++) print a[i]}' | playff
-
 
 
 numlist() { # comma sequence aware file renaming utility with base 32 index and major character retention
@@ -895,42 +550,6 @@ numlistdst () { # distribute filenames across base 32 major (alnum lower sans 'i
             [ "$src" = "$dst" ] || [ -e "$dst" ] && chkwrn "$FUNCNAME collision : $dst (6542c540)" || echo "mv \"$src\" \"$dst\"";
             done
     } # numlistdst 60fe5d7a-20210726_000000
-
-mp3range () { # mp3 listing limiter
-    # of regex arg1 start pass through,
-    # to regex arg2 stop (or null) end
-    # from within each remaining args
-    # or current dir if no remaining args.
-    #
-    # file fullpath of two directories, sorted by filepath...
-    # mp3range 2 3  ../ . | ckstat | sort -k6 | awk '{print $6}'
-    #
-    local start="$1" stop="$2" dirs= a= opwd="$PWD" prefix=
-    local verb="${verb:=devnul}"
-    $verb for expr "${stop}" : "${start}"
-    [ "$stop" ] && { expr "${stop}" : "${start}" >/dev/null \
-            && chkwrn "$FUNCNAME : unintended consequences : $start $stop"
-        stop="/^${stop}/" ;} \
-        || stop="0"
-    start="/^${start}/"
-    #chkwrn for awk \"${start},${stop}\"
-    shift 2 || shift || true # shift 2 fails if $# = 1, so "shift 2 without err signal" in all cases...
-    #chkwrn "#$# @=$@"
-    [ $# -gt 0 ] && { dirs="$1" ; shift || true ;}
-    while [ $# -gt 0 ] ; do dirs="$(printf "%s\n%s\n" "$dirs" "$1")" ; shift ; done
-    [ "$dirs" ] || dirs="$PWD"
-    #$verb pwd=$PWD dirs=$dirs
-    #echo "$dirs"     | sed '/^$/d' | while IFS= read a; do ${verb} "ead $a" ; done
-    echo "$dirs" | sed -e '/^$/d' | while IFS= read a; do
-        # subshell to preserve $OLDPWD on break
-        ( [ -d "$a" ] && {
-            cd "$a"
-            [ "$a" = "$opwd" ] && prefix="" || prefix="$PWD/"
-            # drop and warn about filenames with '%' in them??
-            ls | awk ${start},${stop} | sed -e '/.mp3$/!d' -e "s%^%$prefix%"
-            } || chkwrn "not a dir with mp3 files : '$a'" ) # subshell for $OLDPWD
-        done
-    } # mp3range 20220803
 
 mp3range () { # mp3 listing limiter
     # of regex arg1 start pass through,
@@ -1044,59 +663,6 @@ playff () { # for files (args or stdin), invoke ffplay with display
         } || { chkwrn "$FUNCNAME : not a file : '$f' (6542c3b6)" ; sleep 2 ;}
       done <<<"$fs"
     } # playff 6542c3b5-20231101_143123
-
-playffrends () { # review mp3 and prepare to re-transcode
-    # accept stdin mp3 filenames
-    # read cmd (prompt current file)
-    # on cmd
-    #   space) play current beg and end
-    #   b) play current beg
-    #   B) read bc expression, edit 'ss=' value, f, transcode beg, play beg
-    #   E) read bc expression, edit 'to=' value, invoke b
-    #   e) play current end
-    #   n) advance next file
-    #   t) transcode beg and end (sans time/pitch)
-    #   f) formfile orig, and formfile with edits
-    #   number) set v*4 seconds
-    #   # presence, compression, delay,
-    # universal quality of quality, regardless of genera is an
-    # indication by time/pitch of fourthcoming time/pitch.
-    # this quality can be masked and unmasked by normalizing,
-    # compression and time/pitch shifting.
-    true
-    }
-playffend () { # Play the ending of files (args or stdin), always "no display"
-    # -v or -volume to set volume, default is 100
-    # and touch since mac does not update atime, cf APFS_FEATURE_STRICTATIME
-    # https://developer.apple.com/support/downloads/Apple-File-System-Reference.pdf#page=67&zoom=auto,-62,145
-    # typical invoke for review of recent file endings
-    # find . -maxdepth 1 -name \*mp3 -mtime +1 -mtime -40 -atime +1 | sort | playffend
-    local playff_file="$HOME/0/v/playff"
-    local playff_vol_file="${playff_file}_vol" vol='' f='' fs='' end=''
-    [ "$1" = '-v' -a $# -ge 2 ] && { vol="$2"; shift 2 ;}
-    [ "$vol" ] || vol="$(< "$playff_vol_file")"
-    [ "$vol" -a "$vol" -eq "$vol" ] || { chkwrn "$FUNCNAME : invalid volume '$vol' using '88' (65468ec9)"; vol=88 ;}
-    mkdir -p "${playff_file%/*}"
-    cat >"$playff_vol_file" <<<"$vol"
-    [ $# -gt 0 ] && { fs="$1" ; shift ;}
-    while [ $# -gt 0 ] ; do fs="$(printf "%s\n%s\n" "$fs" "$1")" ; shift ; done
-    [ "$fs" ] || fs="$(cat)"
-    echo "$fs" | while IFS= read f; do
-        [ -f "$f" ] && { tput bold ; chktrue "$f" ; tput sgr0
-            vol="$(< "$playff_vol_file")" # read per song...
-            end=$( dc -e "$(hms2sec $(ffprobe -hide_banner -loglevel info "$f" 2>&1 | sed -e '/Duration/!d' -e 's/,.*//' -e 's/.* //')) 25 - p" )
-            chktrue probsec $(hms2sec $(ffprobe -hide_banner -loglevel info "$f" 2>&1 | sed -e '/Duration/!d' -e 's/,.*//' -e 's/.* //')) vol: $vol;
-            echo "$f $PWD" >"$playff_file" & # store PWD, least $f is relative
-            touch -a "$f"
-            chkwrn formfile "$f"
-            chktrue "ffplay -t  10    -hide_banner -stats -autoexit -loglevel error -top 52 -x 1088 -y 280 -volume $vol '$f'";
-            chktrue "ffplay -ss $end  -hide_banner -stats -autoexit -loglevel error -top 52 -x 1088 -y 280 -volume $vol '$f'";
-                     ffplay -t  10    -hide_banner -stats -autoexit -loglevel error -top 52 -x 1088 -y 280 -volume $vol "$f" || return 1
-                     ffplay -ss $end  -hide_banner -stats -autoexit -loglevel error -top 52 -x 1088 -y 280 -volume $vol "$f" || return 1
-#                    ffplay -ss $end  -hide_banner -stats -autoexit -loglevel error -nodisp                -volume $vol "$f" || return 1
-        } || chkwrn "$0 : not a file : '$_file' (6542c40a)";
-    done
-} # playffend 64d51e6d-20230810_102907
 
 probeff () { # use ffprobe to extract duration of files (args OR stdin filename per line)
     local f fs

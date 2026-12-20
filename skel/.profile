@@ -23,17 +23,17 @@ ulimit -c 1 # one byte block core files memorialize their creation
 
 # layout: every shell reads POSIX code down to the shell dispatch; capable bash reads it all
 # common functions for shell verbose management....
-devnul() { return 0 ;}                                                         #:> drop args
-stderr() {  [ "$*" ] && printf '%s\n' "$*" 1>&2 || true ;}                     #:> args to stderr, or noop if null
-chkstd() {  [ "$*" ] && printf '%s\n' "$*"      || true ;}                     #:> args to stdout, or noop if null
-chkwrn() {  [ "$*" ] && { stderr    "^^^ $*" ; return $? ;} || true ;}         #:> wrn stderr args return 0, noop if null
-chkerr() {  [ "$*" ] && { stderr    ">>> $*" ; return 1  ;} || true ;}         #:> err stderr args return 1, noop if null
-chktrue() { [ "$*" ] && { stderr    "><> $*" ; true      ;} || true ;}         #:> ok stderr args return 0, noop if null
-chkexit() { [ "$*" ] && { stderr    ">>> $*" ; exit 1    ;} || true ;}         #:> err stderr args exit 1, noop if null
+devnul() { return 0 ;}                                                   #:> drop args
+stderr() {  [ "$*" ] && printf '%s\n' "$*" 1>&2 || true ;}               #:> args to stderr, or noop if null
+chkstd() {  [ "$*" ] && printf '%s\n' "$*"      || true ;}               #:> args to stdout, or noop if null
+chkwrn() {  [ "$*" ] && { stderr    "^^^ $*" ; return $? ;} || true ;}   #:> wrn stderr args return 0, noop if null
+chkerr() {  [ "$*" ] && { stderr    ">>> $*" ; return 1  ;} || true ;}   #:> err stderr args return 1, noop if null
+chktrue() { [ "$*" ] && { stderr    "><> $*" ; true      ;} || true ;}   #:> ok stderr args return 0, noop if null
+chkexit() { [ "$*" ] && { stderr    ">>> $*" ; exit 1    ;} || true ;}   #:> err stderr args exit 1, noop if null
 # logger -s (copy to stderr) is not POSIX; common on Linux and the BSDs
-logwrn() {  [ "$*" ] && { logger -s "^^^ $*" ; return $? ;} || true ;}         #:> wrn stderr+log args return 0, noop if null
-logerr() {  [ "$*" ] && { logger -s ">>> $*" ; return 1  ;} || true ;}         #:> err stderr+log args return 1, noop if null
-logexit() { [ "$*" ] && { logger -s ">>> $*" ; exit 1    ;} || true ;}         #:> err stderr+log args exit 1, noop if null
+logwrn() {  [ "$*" ] && { logger -s "^^^ $*" ; return $? ;} || true ;}   #:> wrn stderr+log args return 0, noop if null
+logerr() {  [ "$*" ] && { logger -s ">>> $*" ; return 1  ;} || true ;}   #:> err stderr+log args return 1, noop if null
+logexit() { [ "$*" ] && { logger -s ">>> $*" ; exit 1    ;} || true ;}   #:> err stderr+log args exit 1, noop if null
 
 path_append(){ # append each existing absolute directory arg to PATH, resolved, unless present
   local d= p= r=0
@@ -56,7 +56,7 @@ path_prepend(){ # put each existing absolute directory arg first in PATH, resolv
   q=${q#:} ; q=${q%:} ; PATH=$n${n:+${q:+:}}$q ; return $r ;}
 
 # pivot first: env -i discards whatever was set above first_bash, and the new bash re-reads all of it
-[ ! -r "$HOME/.profile.pkgsrc" ] || . "$HOME/.profile.pkgsrc"   # POSIX only: PATH reaches the newest bash
+[ ! -r "$HOME/.profile.pkgsrc" ] || . "$HOME/.profile.pkgsrc" # POSIX only: PATH reaches the newest bash
 
 first_bash () { # exec the first bash in PATH iff newer than this bash, no active jobs
   # rev 6b2070b8 20261214 -- version probe runs under env -i, as the exec does: a bash that
@@ -86,9 +86,8 @@ first_bash () { # exec the first bash in PATH iff newer than this bash, no activ
 # any earlier, and we would see it twice...
 uptime
 
-[ ! -r "$HOME/.profile.sh" ] || . "$HOME/.profile.sh"           # further universal POSIX lines, every shell
+[ ! -r "$HOME/.profile.sh" ] || . "$HOME/.profile.sh" # further universal POSIX lines, every shell
 
-#
 case "$OS" in
 Darwin)
  export LSCOLORS='xefxcxdxbxegedabagacad' # invert directory color
@@ -179,9 +178,9 @@ alias   rm='rm -i'   # sure
 alias    d='diff -U 0'
 alias   rp='realpath' # unambigious efficent
 
-b() {    cd - ;} # previous directory, OLDPWD
+b()    { cd - ;} # previous directory, OLDPWD
 back() { cd - ;} # previous directory, OLDPWD
-cdp(){ cd -P -- "${1:-.}" && pwd -P >/dev/null ;}
+cdp()  { cd -P -- "${1:-.}" && pwd -P >/dev/null ;}
 # @(#) cdp - change directory, resolving to the physical path, rev 6b1dc5c0-20261212
 # use: cdp [dir|-]    no dir: re-resolve the current directory in place
 # exit: cd status; nonzero also when the physical cwd cannot be determined (pwd -P)
@@ -194,7 +193,6 @@ cdp(){ cd -P -- "${1:-.}" && pwd -P >/dev/null ;}
 # limits:
 #   one operand; -- ends options, so a dir may begin with -; "-" alone is still OLDPWD
 #   POSIX, any shell (rev 6b1d16b1 used bash 4.2 cd -e)
-
 
 dufiles() { #:> report the number of files along with total disk use of directory arg1
     [ "$1" ] || set .
@@ -255,7 +253,7 @@ _sx_sh=posix                                           # dash, FreeBSD sh, ksh88
       bind '^XH'=beginning-of-line
       bind '^XF'=end-of-line
       VISUAL=emacs # don't export, least override EDITOR
-      [ -e ~/.ksh_logout ] && trap '. ~/.ksh_logout' EXIT || true
+      [ -e ~/.ksh_logout ] && trap '. ~/.ksh_logout' EXIT ||:
     ;;
     *93*)                    _sx_sh=ksh93 ;;
     esac
@@ -267,10 +265,13 @@ _sx_sh=posix                                           # dash, FreeBSD sh, ksh88
     esac
 case $_sx_sh in
   bash) ;;
-  *) [ ! -r "$HOME/.profile.$_sx_sh" ] || . "$HOME/.profile.$_sx_sh" ; return 0 ;;
+  *) [ ! -r "$HOME/.profile.$_sx_sh" ] || . "$HOME/.profile.$_sx_sh" ; return $? ;;
   esac
 
-# bash 4.4+ (5.1+ as sh) only below: sfx, then the sfx calls
+# lock to prevent concurrent runs, see ./pub/src/fn/lock.fn.bash
+# ascii_filter() { while IFS= read a ; do echo "$a" | strings -e s ; done ;} # see see ./pub/src/fn/asciixlate.fn.bash
+
+# bash 4.4+ (5.1+ as sh) only below.
 
 export PS1="\${?#0} \u@\h:\w " # last status, blank when 0
 #PROMPT_COMMAND
@@ -278,8 +279,8 @@ export HISTCONTROL=erasedups
 export HISTFILE="${HOME}/.bash_history" HISTFILESIZE=9600 HISTSIZE=2600
 # Remove @ (/etc/hosts) and = (pwd files) from tab expansion
 # completion: @ and = are ordinary filename characters (interactive bash; not exported, bash resets it)
-shopt -u hostcomplete                      # no hostname completion; bash drops @ from COMP_WORDBREAKS itself
-COMP_WORDBREAKS=${COMP_WORDBREAKS//=}      # = no longer splits a word
+shopt -u hostcomplete                  # no hostname completion; bash drops @ from COMP_WORDBREAKS itself
+COMP_WORDBREAKS=${COMP_WORDBREAKS//=}  # = no longer splits a word
 # complete -r # remove completion specification
 # shopt -u progcomp # disable programable completion feature
 set -o ignoreeof # disable ctrl-d exit
@@ -288,42 +289,10 @@ set -o ignoreeof # disable ctrl-d exit
 
 import_pubkey() { # take a putty exported ssh key and make an authorized_keys line
 local key_in= ; key_in=$(mktemp /tmp/pubkey-XXXXXX) || return 1
-[ -e "${1-}" ] || set -- /dev/stdin                              # file arg, else stdin; a failed cat does not fall to stdin
+[ -e "${1-}" ] || set -- /dev/stdin              # file arg, else stdin; a failed cat does not fall to stdin
 cat "$1" >"$key_in" && printf '%s ' "$(ssh-keygen -if "$key_in")" \
  && sed -e '/Comment/!d' -e 's/^Comment: "//' -e 's/"$//' "$key_in"
-rm -f -- "/tmp/pubkey-${key_in##*/pubkey-}" ;}                   # static class literal, never a bare variable
-
-#   # ssh socket key and agent managent
-#   printf "${_termrev}"
-#   printf "User $USER "
-#   ##[ -n "$SSH_AUTH_SOCK" ] || { # already forwarded by agent
-#     [ "$(ssh-add -l 2>&1)" = "Could not open a connection to your authentication agent." ] \
-#     && { printf "${USER}@$(hostname): "
-#       eval $(ssh-agent)
-#       export SSH_AGENT_ENV="SSH_AGENT_PID $SSH_AGENT_PID SHELL_PID $$" # ssh-agent env
-#       } \
-#     || ssh-add -l | cut -d\  -f 3- # show keys in SSH_AUTH_SOCK
-#     [ "$(ssh-add -l 2>&1)" = "The agent has no identities." ] && {
-#       ssh_ids="id_ed25519 id_rsa"
-#       for ssh_id in $ssh_ids ; do # add each identity file
-#         [ -e "$HOME/.ssh/$ssh_id" ] && { # try ssh-add
-#           ssh-add "$HOME/.ssh/$ssh_id" ;}
-#       done ;} # ssh_id
-#   ##  } && { #echo "SSH_AUTH_SOCK forwarded by agent."
-#   ##   ssh-add -l ;} # show keys in SSH_AUTH_SOCK
-#   printf "${_ntermrev}"
-#   ## shell logout trap, eg ~/.bash_logout ~/.ksh_logout
-#   #[ -n "$SSH_AGENT_ENV" ] && set $SSH_AGENT_ENV && [ "$$" = "$4" ] \
-#   #	&& { printf "Logout: " && kill $2 && echo $(hostname) $0 [$4] killed ssh-agent $2 \
-#   #		|| { echo $(hostname) ssh-agent already died? 2>/dev/stderr ; exit 1 ;} ;}
-
-# lock to prevent concurrent runs, see ./pub/src/fn/lock.fn.bash
-# ascii_filter() { while IFS= read a ; do echo "$a" | strings -e s ; done ;} # see see ./pub/src/fn/asciixlate.fn.bash
-
-# shell logout trap, eg ~/.bash_logout ~/.ksh_logout
-#[ -n "$SSH_AGENT_ENV" ] && set $SSH_AGENT_ENV && [ "$$" = "$4" ] \
-#	&& { printf "Logout: " && kill $2 && echo $(hostname) $0 [$4] killed ssh-agent $2 \
-#		|| { echo $(hostname) ssh-agent already died? 2>/dev/stderr ; exit 1 ;} ;}
+rm -f -- "/tmp/pubkey-${key_in##*/pubkey-}" ;}   # static class literal, never a bare variable
 
 # bash dependant sfx... that wasn't intended, it may be ported to POSIX later
 sfx () { # source file(s) (unless -n), export the functions each defined and its set column-0 variables
@@ -364,7 +333,7 @@ sfx () { # source file(s) (unless -n), export the functions each defined and its
   local _sx_h=${HOME%/} ; [ -z "$_sx_h" ] || _sx_cf=${_sx_cf/#"$_sx_h"\//\~/}  # ~ only for a real HOME
   local -a _sx_ls=() _sx_all=() _sx_fn=() _sx_vn=()
   while : ; do case ${1-} in
-    -h|--help) { IFS= read -r -d '' _sx_u || : ;} <<'__SFX_USAGE__'
+    -h|--help) { IFS= read -r -d '' _sx_u ||: ;} <<'__SFX_USAGE__'
 usage: sfx [-q|-v] [-k|-e] [-n] [--] file [tag]
        sfx [-q|-v] [-k|-e] [-n] -l [--] [tag] < list
   source file, then export the functions and variables it defines
@@ -410,7 +379,7 @@ __SFX_USAGE__
   [ ${#_sx_ls[@]} != 0 ] || { [ $_sx_m = 1 ] && { chkwrn "$_sx_b: empty list on stdin" ; return 0 ;}
     chkerr "$_sx_b: no file argument, see sfx -h" ; return 1 ;}
   # once per call: -v width, caller errexit held (restored before return), condition probe
-  [ $_sx_v = 0 ] || { _sx_w=${COLUMNS:-} ; [[ $_sx_w =~ ^[0-9]+$ ]] || { read -r _sx_w < <(tput cols 2>/dev/null) || : ;}
+  [ $_sx_v = 0 ] || { _sx_w=${COLUMNS:-} ; [[ $_sx_w =~ ^[0-9]+$ ]] || { read -r _sx_w < <(tput cols 2>/dev/null) ||: ;}
     [[ $_sx_w =~ ^[0-9]+$ ]] && [ "$_sx_w" -ge 24 ] \
       || { chkwrn "$_sx_b: terminal width '$_sx_w' unknown or < 24, names not wrapped" ; _sx_w= ;} ;}
   [[ $- != *e* ]] || { _sx_e=1 ; set +e ;}
@@ -474,16 +443,10 @@ __SFX_USAGE__
   [ $_sx_p = e ] || _sx_rc=0 # -k: failures were reported, the caller carries on
   return $_sx_rc ;} #:> source file(s) if they exist, export what each defined; report call site, target, counts
 
-
 # If you want .profile to stop when .profile.local fails,
 # the form that doesn't mute is to read the status on the next statement:
 sfx -e "$HOME/.profile.local" # "(63b8877f)"
   _rc=$? ; [ $_rc = 0 ] || return $_rc # indented to avoid export
-
-# use -n to not source (literally) this file,
-# just report it has been sourced,
-# now that the end is reached
-sfx -n "$HOME/.profile" # "(642a7466)"
 
 # interactive shell options, after sourcing: errtrace makes sfx's ERR trap fire inside functions
 # a sourced file calls, and pipefail makes a pipeline's left side a signal, either ending the source
@@ -512,51 +475,49 @@ set -o pipefail  # a pipeline's status is its last nonzero member, else 0
 #   aside for the fixed one; ssh_agent_own=0: use any agent that answers, as is.
 #   ssh-add -l status: 0 keys, 1 no keys, 2 no agent; 127 (no ssh-add) does nothing
 export ssh_key_life=${ssh_key_life:-2h}
+tput bold
+printf '%s\n' "User ${USER}@${HOSTNAME} ($ssh_key_life): "
+tput dim
 _sx_ad=${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER} ; _sx_ad=${_sx_ad%/} ; _sx_hn=${HOSTNAME%%.*}
 _sx_as=$_sx_ad/agent.$_sx_hn.sock _sx_ap= _sx_st=0 _sx_fp= _sx_f= _sx_pf= _sx_p= _sx_cf= ; _sx_k=()
 [ "${ssh_agent_own:-1}" = 0 ] || case ${SSH_AUTH_SOCK-} in     # set aside a desktop or system agent
   "$_sx_as"|*/ssh-*/agent.*) ;; *) unset SSH_AUTH_SOCK ;; esac
 ssh-add -l >/dev/null 2>&1 ; _sx_st=$?
-[ $_sx_st != 2 ] || {                                          # nothing answers: try the fixed socket
+  [ $_sx_st != 2 ] || {                                          # nothing answers: try the fixed socket
   [ -e "$_sx_ad" ] || mkdir -m 700 "$_sx_ad"
   [ -d "$_sx_ad" ] && [ ! -h "$_sx_ad" ] && [ -O "$_sx_ad" ] && [[ $(ls -ld "$_sx_ad") == drwx------* ]] \
     && { SSH_AUTH_SOCK=$_sx_as ; export SSH_AUTH_SOCK ; ssh-add -l >/dev/null 2>&1 ; _sx_st=$? ;} \
-    || chkerr "ssh-agent: '$_sx_ad' is not a private directory of $USER, no agent started"
-  }
+    || chkerr "ssh-agent: '$_sx_ad' is not a private directory of $USER, no agent started" ;}
 [ $_sx_st != 2 ] || [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || {  # fixed socket dead or absent: (re)start there
-  tput dim
   echo $(ps -U "$(id -u)" -o pid= -o comm= | awk 'BEGIN{print "agents:"} $2 ~ /(^|\/)ssh-agent$/ {print $1}')
   # an agent whose socket vanished (eg a tmp cleaner) still runs: stop it so one agent remains
-  [ ! -r "$_sx_ad/agent.$_sx_hn.pid" ] || read -r _sx_ap < "$_sx_ad/agent.$_sx_hn.pid" || :
+  [ ! -r "$_sx_ad/agent.$_sx_hn.pid" ] || read -r _sx_ap < "$_sx_ad/agent.$_sx_hn.pid" ||:
   [[ $_sx_ap =~ ^[0-9]+$ ]] && [[ $(ps -p "$_sx_ap" -o comm= 2>/dev/null) == *ssh-agent ]] \
-    && kill "$_sx_ap" 2>/dev/null || :
+    && kill "$_sx_ap" 2>/dev/null ||:
   rm -f -- "$_sx_ad/agent.$_sx_hn.sock"                        # socket left by a dead agent
-  printf '%s' "User ${USER}@${HOSTNAME}: "
   eval "$(ssh-agent -a "$_sx_as" -t "$ssh_key_life")" \
-    && printf '%s\n' "$SSH_AGENT_PID" > "$_sx_ad/agent.$_sx_hn.pid" && _sx_st=1
-  tput sgr0
-  }
+    && printf '%s\n' "$SSH_AGENT_PID" > "$_sx_ad/agent.$_sx_hn.pid" && _sx_st=1 ;}
 # our agent: add only the keys it lacks (new agent, or a key expired), in one ssh-add, so the
 #   passphrase is asked once per key life and never for a key still loaded; loaded keys are
 #   matched by fingerprint (ssh-keygen -lf key.pub, else the key file itself)
 [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || [ -n "${ssh_agent_keys-}" ] || [ $_sx_st != 1 ] \
-  || ssh-add -q -t "$ssh_key_life" || :                        # no key block named: default keys
+  || ssh-add -q -t "$ssh_key_life" ||:                        # no key block named: default keys
 [ "${SSH_AUTH_SOCK-}" != "$_sx_as" ] || [ -z "${ssh_agent_keys-}" ] || {
   _sx_cf=$(ssh -G "$ssh_agent_keys" 2>&1) || chkerr "ssh_agent_keys: ssh -G '$ssh_agent_keys': $_sx_cf"
-  _sx_fp=$(ssh-add -l 2>/dev/null) || :                        # loaded: "bits SHA256:fp comment (type)"
+  _sx_fp=$(ssh-add -l 2>/dev/null) ||:                        # loaded: "bits SHA256:fp comment (type)"
   while read -r _sx_p _sx_f ; do
     [ "$_sx_p" = identityfile ] || continue                    # ssh -G: lowercase keyword, then value
     _sx_f=${_sx_f/#\~\//$HOME/} ; _sx_f=${_sx_f/#%d\//$HOME/} ; _sx_p= ; _sx_pf=$_sx_f.pub
     [ -r "$_sx_pf" ] || _sx_pf=$_sx_f
     [ -r "$_sx_f" ] || { chkwrn "ssh_agent_keys '$ssh_agent_keys': key '$_sx_f' not readable" ; continue ;}
-    read -r _ _sx_p _ < <(ssh-keygen -lf "$_sx_pf" 2>/dev/null) || :
+    read -r _ _sx_p _ < <(ssh-keygen -lf "$_sx_pf" 2>/dev/null) ||:
     [[ -n $_sx_p && $_sx_fp == *" $_sx_p "* ]] || _sx_k+=("$_sx_f") # unknown fingerprint: add it
   done <<< "$_sx_cf"
-  [ ${#_sx_k[@]} = 0 ] || ssh-add -q -t "$ssh_key_life" -- "${_sx_k[@]}" || : ;}
+  [ ${#_sx_k[@]} = 0 ] || ssh-add -q -t "$ssh_key_life" -- "${_sx_k[@]}" ||: ;}
 unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st _sx_fp _sx_f _sx_pf _sx_p _sx_k _sx_cf
-
-# agent maintenance (comments only), from any shell using the login agent:
-#   reset a key's clock, or give it a new lifetime: add it again; the agent replaces the loaded
+#
+# agent maintenance, from any shell using the login agent: reset a key's clock,
+# or give it a new lifetime: add it again; the agent replaces the loaded
 #   copy and its lifetime (passphrase asked)       ssh-add -t 4h ~/.ssh/id_ed25519
 #   remove one key / every key                     ssh-add -d ~/.ssh/id_ed25519 / ssh-add -D
 #   suspend without removing, then resume          ssh-add -x / ssh-add -X   (lock passphrase)
@@ -564,7 +525,7 @@ unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st _sx_fp _sx_f _sx_pf _sx_p _sx_k _sx_cf
 #   a new ssh_key_life applies to the next add here; the agent's own default (for keys added by
 #   hand without -t) changes only when it restarts: stop it and the next login starts it again
 #     kill "$(cat "${ssh_agent_dir:-${TMPDIR:-/tmp}/$USER}/agent.${HOSTNAME%%.*}.pid")"
-
+#
 # batch agent (recipe, comments only): a long running job that connects to remote hosts gets its
 #   own agent, orthogonal to the login agent above and free of its key lifetime; the agent's
 #   life is the job's life, so setup and teardown are one command
@@ -582,10 +543,12 @@ unset _sx_ad _sx_hn _sx_as _sx_ap _sx_st _sx_fp _sx_f _sx_pf _sx_p _sx_k _sx_cf
 # no one present to type a passphrase (cron, boot): an agent adds nothing; use a passphraseless
 #   batch key, mode 600, with the same remote-side restrictions, and keep every agent out:
 #     ssh -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -i ~/.ssh/batch_NAME HOST ...
-
+#
 # also be verbose about agent status: indented key comments only
-tput dim
-echo "User ${USER}@${HOSTNAME}: "
-tput bold
 ssh-add -l 2>/dev/null | awk '/^[0-9]+ / {$1="";$2=""; print}' ||: # key lines; no-agent, no-key messages dropped
 tput sgr0
+
+# use -n to not source (literally) this file,
+# just report it has been sourced,
+# now that the end is reached
+sfx -n "$HOME/.profile" # "(642a7466)"
