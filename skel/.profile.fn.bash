@@ -4,11 +4,12 @@
 #
 # (c) 2004-2026 George Georgalis <george@iuxta.com> Unlimited use with attribution.
 
-cmdloc () { # report how bash resolves each name: alias, keyword, function file:line, builtin, PATH files
-  # rev 6b223e70 20261215 233200 PST Tue 11:32 PM 15 Dec 2026 --- type -at order, -h, multi-name, hash check, no eval
+cmdloc () ( # report how bash resolves each name: alias, keyword, function file:line, builtin, PATH files
+  # rev 6b2779c4 20261219 -- subshell body: extdebug never leaks, even on interrupt
+  # rev 6b223e70 20261215 -- type -at order, -h, multi-name, hash check, no eval
   # rev 6aa5b01c 20260912 130340 PDT Sat 01:03 PM 12 Sep 2026
   # org 6aa5839c 20260912 095348 PDT Sat 09:53 AM 12 Sep 2026
-  local n= k= p= f= ln= src= h= xd=0 rc=0 ; local -a kinds=() paths=()
+  local n= k= f= ln= src= h= rc=0 ; local -a kinds=() paths=()
   local u='usage: cmdloc [-h] name ...
   one line per definition, in bash resolution order; the first line is what runs
     alias: name=def   keyword: name   function: file:line   builtin: name
@@ -18,8 +19,9 @@ cmdloc () { # report how bash resolves each name: alias, keyword, function file:
   status: 0 all found, 1 any not found, 2 usage'
   [ "${1-}" != -h ] || { printf '%s\n' "$u" ; return 0 ;}
   [ $# -gt 0 ] || { printf '%s\n' "$u" >&2 ; return 2 ;}
-  # declare -F reports line and file only under extdebug; restore prior state after
-  shopt -q extdebug && xd=1 ||: ; shopt -s extdebug
+  # declare -F reports line and file only under extdebug; the subshell discards the setting
+  # (a forked subshell keeps the caller's aliases, functions and hash table)
+  shopt -s extdebug
   for n in "$@" ; do mapfile -t kinds < <(type -at -- "$n" 2>/dev/null)
     [ ${#kinds[@]} -gt 0 ] || { printf 'cmdloc: %s: not found\n' "$n" >&2 ; rc=1 ; continue ;}
     for k in "${kinds[@]}" ; do case $k in              # file entries handled below with paths
@@ -33,17 +35,17 @@ cmdloc () { # report how bash resolves each name: alias, keyword, function file:
       h= ; read -r h < <(hash -t -- "$n" 2>/dev/null) ||:
       [ -z "$h" ] || [ "$h" = "${paths[0]}" ] || printf 'hashed: %s\n' "$h" ;}
     done
-  [ "$xd" -eq 1 ] || shopt -u extdebug
   return $rc
-  } # cmdloc
+  ) # cmdloc
+
 
 
 _help_skel() {
   cat 1>&2 <<'eof'
 >>>---
-  eval "$(curl -fsSL --insecure \
+  eval "$(curl -fsSL \
     https://raw.githubusercontent.com/georgalis/pub/main/skel/.profile)"
-  export -f devnul stderr chkstd chkwrn logwrn chkerr logerr chktrue
+  export -f devnul stderr chkstd chkwrn chkerr logwrn logerr chktrue
 ---<<<
 eof
   }
@@ -94,61 +96,126 @@ fnhash () { # gen vfn data from env and fn names in file (arg1), for repo commit
         | sort -u | while read a ; do vfn "$a" ; done
     } #:> source arg1 if exists , on err recall args for backtrace
 
-validex () { #:> validate executable, compare unit hash vs operation env hash
-    [ "$1" ] || {
-      cat 1>&2 <<-EOF
-		#:: $FUNCNAME {executable}        ; returns {executable} {hash}
-		#:: $FUNCNAME {executable} {hash} ; return no error, if hash match
-		#:: the former is intended to provide data for the latter
-		#:: env hashex= to set the hashing function, other than the cksum default
-		EOF
-      return 1 ;}
-    ps | grep "^[ ]*$$ " | grep bash >/dev/null 2>&1 || { echo ">>> $0 : Not bash shell (62af847c) <<<" >&2 ; return 1 ;}
-    local exin="$(sed  -e 's/#.*//' -e 's/^[ ]*//' -e 's/[ ]*$//' -e '/^$/d' <<<"$1")"
-    [ "$exin" ] || return 0 # drop comments
-    which "$exin" >/dev/null || { chkwrn "$FUNCNAME : executable not in PATH, '$exin' (643d9a87)" ; return 1 ;}
-    local _hashfn=''
-    [ "$hashex" ] || { _hashex () { cat $(which "$1") | printf "%s %08x %08x\n" "$1" $(cksum) ;} && _hashex="_hashex" ;}
-    [ "$_hashex" ] || _hashex="$hashex" # for env sanity... use crypto hash for security...
-    shift || true
-    local sum="$exin $*"
-    local check="$( "$_hashex" "$exin" )"
-    [ "$*" ] || { echo "$check" ; return 0 ;} # provide hash data if none given to check
-    [ "$sum" = "$check" ] || { # report hash data discrepancies on failed check
-    cat 1>&2 <<-EOF
-		>>>---
-		$FUNCNAME error :
-		 unit:'$sum'
-		  env:'$check'
-		<<<---
-		EOF
-    return 1 ;}
-    } # validex 64399fcb 20230414 1147 Fri 14 Apr PDT
 
-# #
-# # Now that validfn is defined, run the framework on expected functions...
-# #
-# # eg first, generate hashes of known functions...
-# #   for f in devnul stderr chkstd chkwrn logwrn chkerr logerr chktrue chkexit logexit validfn ; do validfn $f ; done
-# #
-# # then run validfn on that data to report if the functions have ever change
-# # print help if hash unit does not match hash from env --insecure
-# test "$(declare -f validfn 2>/dev/null)" || { echo "$0 : validfn not defined (6542c8ca)" 1>&2 ; _help_sub ; return 1 ;}
-# while IFS= read a ; do
-#         validfn $a && true || { echo "validfn error : $a (6542c8d6)" 1>&2 ; _help_skel ; break 1 ;}
-#         done <<EOF
-# devnul 216e1370 0000001d
-# stderr 7ccc5704 00000037
-# chkstd ee4aa465 00000032
-# chkwrn 2683d3d3 0000005c
-# logwrn f279f00e 0000005f
-# chkerr 4f18299d 0000005b
-# logerr 2db98372 0000005e
-# chktrue 1f11f91d 0000005c
-# validfn 6fcde5cc 0000046d
-# EOF
+# depends: cksh (shake256 hash, -xN hex characters, hash in column 3), chkerr
+vfx () ( # verify the natural-use forms of each name (function, PATH binary) against registry hashes
+  # rev 6b2815f9 20261220 -- registry option; fail header is the call site, then env, path (bin), unit
+  #   keyed records: vfx header, env registry line, unit set on fail; one pass line with -v
+  #   silent on pass; output carries env (computed) and unit (registry) hashes
+  #   shadowed forms always warn and generate as comments; three-column registry only
+  # org 6b2779c4 20261219 -- vfn successor for fn and bin
+  # prov 677ab05a 20250108 ./sub/fn.bash; fnhash Jul 28, 2023; validfn Feb 8, 2020 sub/func.bash
+  # purpose: detect drift and accidents, and settle validation workflows; not a tamper control
+  # subshell body: helpers, the temp file trap and option state stay local to each call
+  local at=${BASH_SOURCE[1]:-main}:${BASH_LINENO[0]:-0}   # call site, for error records and messages
+  local f= e=0 g=0 v=0 x=64 n= k= h= l= t= l0= un= run= fnloc= hashed= bad=0 ok=0 miss=0 fail=0
+  local tmp_dir= tmp_id= ; local -a names=() order=() files=() lines=() ; local -A R=() have=()
+  local u='usage: vfx [-h] [-e] [-v] -r registry [name ...]  verify (no names: every registry name)
+       vfx [-h] -g [-x N] name ...                    generate registry lines
+  registry lines: name kind hash   kind fn or bin; several lines per kind form an accepted set
+    # comments and blank lines skipped; -r - reads stdin
+  forms: fn   function text, declare -f
+         bin  the file "command name" runs: the hashed path, else the first PATH match
+         shadowed  later PATH matches (and a first match the hash table bypasses)
+  a form matches when its hash begins with any entry of its kind (shake256 prefix, any length)
+  an unmatched primary form fails; a shadowed form never runs, so it always warns;
+    an alias, keyword or builtin that runs ahead of the forms fails; a name passes on one
+    matched primary form with no failure
+  -e  exact: every registered kind must be present
+  -v  verbose: report pass records too (default: warn, fail and none only; silent on a clean pass)
+  -g  print "name kind hash" for primary forms, "# name kind hash" for shadowed; -x N hex chars (64)
+  output: one record per form, lines keyed by their first word
+    vfx name kind pass location      pass (-v only), one line
+    vfx fail: file:line              where vfx was called; then, indented:
+      env name kind hash             the registry line this host computes (- if none, missing under -e)
+      path file                      bin only: the binary that failed
+      unit hash ...                  the accepted set held now (- if none)
+      runs name kind definition      instead of env: an alias, keyword or builtin runs ahead
+    vfx warn: name kind location     shadowed form; then "  env # name kind hash"
+    vfx none: file:line              then "  name name reason": nothing to verify
+    sed -n "s/^  env //p" turns a report into registry lines
+  exit: 0 pass, 1 any fail, 2 usage or registry or hash error, 3 any name not found'
+  while [ $# -gt 0 ] ; do case $1 in
+    -h) printf '%s\n' "$u" ; return 0 ;;
+    -e) e=1 ;; -g) g=1 ;; -v) v=1 ;;
+    -r) [ $# -ge 2 ] || { chkerr "vfx $at : -r needs a registry" ; return 2 ;} ; f=$2 ; shift ;;
+    -x) [ $# -ge 2 ] || { chkerr "vfx $at : -x needs a length" ; return 2 ;} ; x=$2 ; shift ;;
+    --) shift ; break ;;
+    -*) printf '%s\n' "$u" >&2 ; return 2 ;;
+    *) break ;; esac ; shift ; done
+  names=("$@")
+  [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 6 ] && [ "$x" -le 128 ] \
+    || { chkerr "vfx $at : -x '$x' not in 6..128" ; return 2 ;}
+  [ $g -eq 1 ] || [ -n "$f" ] || { printf '%s\n' "$u" >&2 ; return 2 ;}
+  [ $g -eq 0 ] || [ ${#names[@]} -gt 0 ] || { chkerr "vfx $at : -g needs a name" ; return 2 ;}
+  type cksh >/dev/null 2>&1 || { chkerr "vfx $at : cksh not found" ; return 2 ;}
+  # registry: R["name kind"] holds the accepted set; order keeps first appearance of each name
+  [ -z "$f" ] || { [ "$f" != - ] || f=/dev/stdin
+    [ -r "$f" ] || { chkerr "vfx $at : registry '$f' not readable" ; return 2 ;}
+    while read -r n k h t ; do
+      [ -n "$n" ] && [ "${n:0:1}" != '#' ] || continue
+      h=${h,,} ; [[ $k == fn || $k == bin ]] && [[ $h =~ ^[0-9a-f]{6,128}$ ]] && [ -z "$t" ] \
+        || { chkerr "vfx $at : registry line rejected: '$n $k $h${t:+ $t}'" ; return 2 ;}
+      [ -n "${R["$n fn"]-}${R["$n bin"]-}" ] || order+=("$n")
+      R["$n $k"]+=" $h" ; done < "$f" ;}
+  [ ${#names[@]} -gt 0 ] || names=("${order[@]}")
+  [ ${#names[@]} -gt 0 ] || { chkerr "vfx $at : registry '$f' holds no entries" ; return 2 ;}
+  # temp file for function text: literal class .vfx., kept dir and suffix (shell temp file default)
+  trap '[ -z "$tmp_id" ] || rm -f -- "$tmp_dir/.vfx.$tmp_id"' EXIT
+  trap 'exit 130' INT HUP TERM
+  tmp_dir=${TMPDIR:-/tmp} ; tmp_dir=${tmp_dir%/} ; [ -d "$tmp_dir/" ] || tmp_dir=/tmp
+  read -r t < <(mktemp "$tmp_dir/.vfx.XXXXXX") ||:
+  tmp_id=${t##*/.vfx.} ; [[ $tmp_id =~ ^[A-Za-z0-9]+$ ]] || { tmp_id= ; chkerr "vfx $at : mktemp failed in '$tmp_dir'" ; return 2 ;}
+  # _len: compare length = longest entry of the kind (x when none); _hx: cksh hash, column 3
+  _len () { local a= ; l=0 ; for a in ${R["$1 $2"]-} ; do [ ${#a} -le $l ] || l=${#a} ; done
+    [ $l -gt 0 ] || l=$x ;}
+  _hx () { local a= b= c= ; h= ; read -r a b c _ < <(cksh -x"$2" "$1" 2>/dev/null) ||:
+    [[ $c =~ ^[0-9a-f]+$ ]] && [ ${#c} -ge "$2" ] && h=${c:0:$2} ||: ;}
+  _match () { local a= ; for a in ${R["$1 $2"]-} ; do [ "${h:0:${#a}}" != "$a" ] || return 0 ; done ; return 1 ;}
+  # _set: un = accepted set for name kind, - when none
+  _set () { un=${R["$1 $2"]-} ; un=${un# } ; [ -n "$un" ] || un=- ;}
+  # _form kind role name location file: hash one form, then print a registry line (-g) or a status
+  _form () { local s= ; have[$1]=1 ; _len "$3" "$1" ; _hx "$5" "$l" ; _set "$3" "$1"
+    [ -n "$h" ] || { chkerr "vfx $at : $3 $1 : no hash from cksh: '$4'" ; [ "$2" = primary ] || { _rec warn "$@" - ; return 0 ;}
+      _rec fail "$@" - ; fail=2 bad=1 ; return 0 ;}
+    [ $g -eq 0 ] || { [ "$2" = primary ] || printf '# ' ; printf '%s %s %s\n' "$3" "$1" "$h" ; return 0 ;}
+    [ "$2" = primary ] && { _match "$3" "$1" && s=pass || s=fail ;} || s=warn
+    [ $s != pass ] || [ "$2" != primary ] || ok=1 ; [ $s != fail ] || bad=1
+    [ $s != pass ] || [ $v -eq 1 ] && _rec $s "$@" "$h" ||: ;}
+  # _rec status kind role name location file hash: one record, unit line on fail
+  _rec () { local c= ; [ "$1" != pass ] || { printf 'vfx %s %s pass %s\n' "$4" "$2" "$5" ; return 0 ;}
+    [ "$3" = primary ] || c='# '                          # shadowed: commented, as with -g
+    [ "$1" = fail ] || { printf 'vfx %s: %s %s %s\n  env %s%s %s %s\n' "$1" "$4" "$2" "$5" "$c" "$4" "$2" "$7" ; return 0 ;}
+    printf 'vfx fail: %s\n  env %s %s %s\n' "$at" "$4" "$2" "$7"   # header: where vfx was called
+    [ "$2" != bin ] || printf '  path %s\n' "$5"                  # which file, when it is a binary
+    printf '  unit %s\n' "$un" ;}
+  for n in "${names[@]}" ; do ok=0 bad=0 run= fnloc= hashed= ; files=() ; have=()
+    mapfile -t lines < <(cmdloc "$n" 2>/dev/null)
+    [ ${#lines[@]} -gt 0 ] || { printf 'vfx none: %s\n  name %s not found\n' "$at" "$n" ; miss=1 ; continue ;}
+    run=${lines[0]%%:*}
+    for l0 in "${lines[@]}" ; do case $l0 in
+      function:*) fnloc=${l0#function: } ;; file:*) files+=("${l0#file: }") ;; hashed:*) hashed=${l0#hashed: } ;;
+      esac ; done
+    case $run in alias|keyword|builtin)                  # something else runs ahead of the forms
+      [ $g -eq 1 ] || { printf 'vfx fail: %s\n  runs %s %s %s\n' "$at" "$n" "$run" "${lines[0]#*: }" ; bad=1 ;} ;; esac
+    [ -z "$fnloc" ] || { declare -f -- "$n" > "$tmp_dir/.vfx.$tmp_id" \
+      && _form fn primary "$n" "$fnloc" "$tmp_dir/.vfx.$tmp_id" ;}
+    [ -n "$hashed" ] && { _form bin primary "$n" "$hashed" "$hashed" ; t=0 ;} || t=1
+    [ ${#files[@]} -eq 0 ] || { [ $t -eq 0 ] || _form bin primary "$n" "${files[0]}" "${files[0]}"
+      for l0 in "${files[@]:$t}" ; do _form bin shadowed "$n" "$l0" "$l0" ; done ;}
+    [ $g -eq 1 ] && continue
+    [ $e -eq 0 ] || for k in fn bin ; do                 # exact: a registered kind must be present
+      [ -z "${R["$n $k"]-}" ] || [ -n "${have[$k]-}" ] || { _set "$n" "$k" ; printf 'vfx fail: %s\n  env %s %s missing\n  unit %s\n' "$at" "$n" "$k" "$un" ; bad=1 ;} ; done
+    [ -n "${have[fn]-}${have[bin]-}" ] || { printf 'vfx none: %s\n  name %s no fn or bin form\n' "$at" "$n" ; miss=1 ; continue ;}
+    [ $bad -eq 0 ] && [ $ok -eq 1 ] || fail=$(( fail > 1 ? fail : 1 )) ; done
+  [ $fail -eq 0 ] || return $fail
+  [ $miss -eq 0 ] || return 3
+  return 0
+  ) # vfx
 
 vfn () { #:> verify function against shake256 xoflen hash, or generate hash
+printf '%s: called at %s:%s\n  migration to vfx recommended: vfx reads existing hashes as "name fn hash" registry lines and also validates binaries\n' \
+  "$FUNCNAME" "${BASH_SOURCE[1]:-main}" "${BASH_LINENO[0]:-0}" >&2
   # rev 677ab05a-20250108_132329 ./sub/fn.bash
   # this bash function uses "declare -f {funcname}" to normalize openssl
   # hash inputs. the bash interpreter version (shell) provided by apple
@@ -185,26 +252,30 @@ vfn () { #:> verify function against shake256 xoflen hash, or generate hash
   echo ">>> $0 : internal error (677da024) <<<" >&2
   return 1
   } # vfn 677da1f9 20250107_135153; fnhash Jul 28, 2023; validfn Feb 8, 2020 sub/func.bash
-# Now that vfn is defined, qualify .profile baseline functions
-# against 384-bit reference hash (xoflen=48); raise help on error.
-# Gather reference hash data:
-#   for f in devnul stderr chkstd chkwrn chkerr chktrue chkexit logwrn logerr logexit vfn ; do xoflen=48 vfn $f ; done
-# then run vfn with xoflen=3 with against reference hash data, for a
-# lightweight 24-bit qualification of the functions, from the reference
-# hash data, ---for more frequent integrity checks, based on stronger
-# reference hashes
-declare -f vfn >/dev/null 2>&1 || { echo "$0 : vfn not defined (677e40bc)" 1>&2 ; _help_skel ; return 1 ;}
-while IFS= read fn hash ; do xoflen=3 vfn $fn $hash || { echo "env qualify error (677e4110)" 1>&2 ; _help_skel ; break 1 ;} ; done <<EOF
-devnul   0eb7cdd2bfb59cd4e2743c0c8d22db1b6b711dc5f70eafc51d841d67aeb850adb5f24f6561829a1c55d3fe9a62a89ceb
-stderr   16a59abff0fb509fbc39ee763a51bd1c4aac1acbb91223f2253cb29056ba4979dc657083408c703f707065a001b8a882
-chkstd   67632d96456166a36f5604c2fba3031cdbea044cdeb68ad90f3b6546c29b1e34d5349bbd3ea063b6b268cd67bc9c313f
-chkwrn   3acc570671ddfd9b5c0eeca64a2c7541b4559d9c3e1edae841c2317bba84a9a55c90455b86deafaf32d592a8f48c5726
-chkerr   50195549cedb329654b8cd279d5e471a536488ebfd3045b4589d05e20c0072faecf4b89566df11144369f437821a27d5
-logwrn   1775beeee82daa381b314944b9a1963381c9291bbc9884ef27ce99cb762a80a7bb8f5c0d5e1c9586b6a12f15a919b150
-logerr   8420e3638ccde6b2c86820d4460e059edcfcb00e2f3ba065e5270bf57e66abce058c88ea95168f3345539ea536abad79
-chktrue  e21b7d3bc5b6f54282e5382999ac53cf4786ff2c77c59d70a11576abd4876b2da9bc548133c59743bcd0a4bd3db56784
-vfn      1fb48802cdc5f8b8965a549bc7b893bcbeb36e609f4807aa444a94494b281b468b95d55a359333db0800f1b37ab815cc
-EOF
+# declare -f vfn >/dev/null 2>&1 || { echo "$0 : vfn not defined (677e40bc)" 1>&2 ; _help_skel ; return 1 ;}
+# while IFS= read fn hash ; do xoflen=3 vfn $fn $hash || { echo "env qualify error (677e4110)" 1>&2 ; _help_skel ; break 1 ;} ; done <<EOF
+# devnul   0eb7cdd2bfb59cd4e2743c0c8d22db1b6b711dc5f70eafc51d841d67aeb850adb5f24f6561829a1c55d3fe9a62a89ceb
+# stderr   16a59abff0fb509fbc39ee763a51bd1c4aac1acbb91223f2253cb29056ba4979dc657083408c703f707065a001b8a882
+# chkstd   67632d96456166a36f5604c2fba3031cdbea044cdeb68ad90f3b6546c29b1e34d5349bbd3ea063b6b268cd67bc9c313f
+# chkwrn   3acc570671ddfd9b5c0eeca64a2c7541b4559d9c3e1edae841c2317bba84a9a55c90455b86deafaf32d592a8f48c5726
+# chkerr   50195549cedb329654b8cd279d5e471a536488ebfd3045b4589d05e20c0072faecf4b89566df11144369f437821a27d5
+# logwrn   1775beeee82daa381b314944b9a1963381c9291bbc9884ef27ce99cb762a80a7bb8f5c0d5e1c9586b6a12f15a919b150
+# logerr   8420e3638ccde6b2c86820d4460e059edcfcb00e2f3ba065e5270bf57e66abce058c88ea95168f3345539ea536abad79
+# chktrue  e21b7d3bc5b6f54282e5382999ac53cf4786ff2c77c59d70a11576abd4876b2da9bc548133c59743bcd0a4bd3db56784
+# vfn      1fb48802cdc5f8b8965a549bc7b893bcbeb36e609f4807aa444a94494b281b468b95d55a359333db0800f1b37ab815cc
+# EOF
+
+{ vfx -r - || { chkerr 'env qualify error (6b278670)'; _help_skel ; return 1 ;}
+} <<'__PROFILE_QUALIFY__'
+devnul   fn  0eb7cdd2bfb59cd4
+stderr   fn  16a59abff0fb509f
+chkstd   fn  67632d96456166a3
+chkwrn   fn  3acc570671ddfd9b
+chkerr   fn  50195549cedb3296
+logwrn   fn  1775beeee82daa38
+logerr   fn  8420e3638ccde6b2
+chktrue  fn  e21b7d3bc5b6f542
+__PROFILE_QUALIFY__
 
 # fortify the shell with git alias
 alias   gstatus='git status --short'
@@ -275,6 +346,116 @@ gcfg () { # report all the git config and where it comes from, repo dir may be s
       done | sort
   cd "$e" ; cd "$p" # restore the working dir and the old working dir
   } # 665104f8-20240524_142150
+
+
+# git aliases, reference notes, and status/config navigation functions
+# 6b275db7 20261219 three-trees table adds switch and restore rows; checkout marked superseded
+#   gsw, grs aliases replace gco; checkout split notes kept
+#   gst arg1 dir or dir/file; repo fallback; untracked files in gstat; all config values
+#   git -C per arg1, porcelain -z parse, cksh once per run
+# 665104f8 20240524 gcfg origin
+# depends: git, chkerr (operator error reporter); gstat also cksh (-k sort)
+# (c) 2026 George Georgalis <george@iuxta.com> Unlimited use with attribution.
+# fortify the shell with git aliases (aliases do not pass to child shells; each shell must load them)
+alias gstatus='git status --short'         # see gst, gsta, gstat
+alias     gls='git ls-files'
+alias     gdf='git diff --name-only'
+alias   gdiff='git diff --minimal -U0'
+alias    gadd='git add'
+alias    gcom='git commit'
+alias  gamend='git commit --amend'         # --no-edit keeps the message
+alias  gpushf='git push --force-with-lease' # publish an amend/rebase only if the remote is as last fetched
+alias   gpush='git push'
+alias   gpull='git pull'
+alias     gbr='git branch'
+alias     gsw='git switch'                 # move HEAD to a branch; keeps local edits, refuses to overwrite them
+alias     grs='git restore'                # overwrite files; never moves HEAD
+# checkout did both jobs, chosen by its argument (branch or path, -- to force); git 2.23 split it
+# by object (experimental label until 2025; needs git >= 2.23, checkout still works unchanged):
+#   switch <branch>        = checkout <branch>     -c <new> = -b; a commit needs --detach
+#   restore <paths>        = workdir from index     (checkout -- <paths>); a pathspec is required
+#   restore -S <paths>     = index from HEAD        (reset -- <paths>, unstage)
+#   restore -s <c> -SW <p> = checkout <c> -- <p>    restore -s <c> alone writes workdir, not index
+#   restore is no-overlay: a tracked path absent from the source is deleted; checkout leaves it
+#alias    gmv='git mv' # it can get messy, do it manually
+alias    glog='git log'
+alias    gref='git reflog'
+alias    grst='git reset HEAD'             # unstage all, or the paths given
+# RESTORE FILES  #  git restore {file-spec}            # legacy: git checkout -- {file-spec}
+# UNDO ADD       #  git restore --staged {file-spec}   # or: git reset {opt-file-spec}
+# SEARCH COMMITS #  git log -G'{regex}' --full-history --all  # -S'{string}': count of string changes
+#=======================================================
+# https://git-scm.com/book/en/v2/Git-Tools-Reset-Demystified
+# Commit hash: at least four characters, an unambiguous beginning
+#
+# Three Trees
+#  HEAD    : Last repo commit, next parent
+#  Index   : Local proposed, next repo commit
+#  Working : Sandbox
+#                                    HEAD  Index Workdir  WD Safe?
+#==== Repo Commit ======================================================
+#  reset --soft [commit]              REF    -      -      YES
+#  reset        [commit]              REF   YES     -      YES
+#  reset --hard [commit]              REF   YES    YES      -
+#  switch <branch>                    HEAD  YES    YES     YES   # checkout <branch>
+#  switch --detach <commit>           HEAD  YES    YES     YES   # checkout <commit>
+#==== File =============================================================
+#  reset [commit] <paths>              -    YES     -      YES   # = restore -S [-s commit]
+#  restore [-s commit] <paths>         -     -     YES      -    # source: index, else commit
+#  restore -S [-s commit] <paths>      -    YES     -      YES   # source: HEAD, else commit
+#  restore -SW [-s commit] <paths>     -    YES    YES      -    # checkout [commit] -- <paths>
+#=======================================================================
+# REF: moves the branch HEAD points to; HEAD: moves HEAD itself
+# WD Safe?: uncommitted work in the working tree survives (- : it can be lost without warning)
+# checkout (# column): not deprecated; superseded by switch and restore for interactive use,
+#   still needed on git < 2.23 and kept by existing scripts; its <commit> form detaches silently,
+#   its <paths> form writes index and workdir in overlay mode (see the gsw, grs notes above)
+# https://git-scm.com/docs/git-reset#_discussion
+# https://git-scm.com/docs/giteveryday
+# https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things
+#
+gst () { # short status of the repo at arg1 (dir, or dir/file; default .), blank XY as _, sorted
+  # C sort: ?? and staged (letter) entries first, worktree-only (_X) changes last for review
+  local p=${1:-.} d= f=
+  [ -d "$p" ] && d=$p || { d=${p%/*} f=${p##*/} ; [ "$d" != "$p" ] || d=. ;}
+  [ -d "$d" ] || { chkerr "$FUNCNAME : '$p' not a dir or dir/file" ; return 1 ;}
+  git -C "$d" status --short ${f:+-- "$f"} | sed -e 's/^ /_/' -e 's/^\(.\) /\1_/' | LC_ALL=C sort ;}
+gsta () { # status of every repo below dirs args (default .) as 'XY root/./path', sorted
+  # /./ marks the repo root (rsync -R style); -z keeps names unquoted, so spaces survive
+  # no repo below a root: report the enclosing repo; a name holding a newline is refused
+  # gsta_u (set by caller, e.g. gstat): --untracked-files mode, else the git config default
+  local a= r= s= o= t= n=$'\n'
+  for a in "${@:-.}" ; do
+    [ -d "$a" ] || { chkerr "$FUNCNAME : '$a' not a dir" ; return 1 ;} ; done
+  # repo roots, NUL separated; .git dir or file (worktree, submodule); prune skips git internals
+  for a in "${@:-.}" ; do t=
+    while IFS= read -r -d '' r ; do t=1 ; printf '%s\0' "${r%/.git}" ; done \
+      < <(find "$a" -name .git -prune -print0)
+    [ -n "$t" ] || { read -r r < <(git -C "$a" rev-parse --show-toplevel 2>/dev/null) \
+      && printf '%s\0' "$r" || chkerr "$FUNCNAME : no repo at or below '$a'" ;}
+    done | while IFS= read -r -d '' r ; do
+    [[ $r != *$n* ]] || { chkerr "$FUNCNAME : newline in repo path, skipped: '${r//$n/?}'" ; continue ;}
+    git -C "$r" status --porcelain -z ${gsta_u:+--untracked-files="$gsta_u"} \
+      | while IFS= read -r -d '' s ; do o=${s:0:2}
+        [[ $o != *[RC]* ]] || IFS= read -r -d '' t ||:   # drop the rename/copy origin record
+        [[ $s != *$n* ]] || { s=${s:3} ; chkerr "$FUNCNAME : newline in name, skipped: '$r/./${s//$n/?}'" ; continue ;}
+        printf '%s %s/./%s\n' "${o// /_}" "$r" "${s:3}" ; done ; done | LC_ALL=C sort ;}
+gstat () { # changed files in repos below dirs args (default .), oldest first by mdate
+  local a= gsta_u=all ; local -a f=()   # gsta_u: gsta lists untracked dirs file by file
+  while IFS= read -r a ; do [[ ${a:0:2} == *D* ]] || f+=("${a:3}") ; done < <(gsta "$@")
+  [ ${#f[@]} -gt 0 ] || return 0        # nothing changed: no bare cksh call
+  # cksh -x: column 5 mdate, name from column 6; every path holds /./, never read as a -x value
+  LC_ALL=C cksh -x "${f[@]}" -k5,5 \
+    | awk '{ sub(/^ +/, ""); for (i = 1; i <= 5; i++) sub(/^[^ ]+ +/, ""); print }' ;}
+gcfg () { # every git config entry and its origin as seen from dir arg1 (default .)
+  # grouped by origin; within an origin, git order kept (multi-valued keys, last wins)
+  local d=${1:-.} t=
+  [ -d "$d" ] || { chkerr "$FUNCNAME : '$d' not a dir" ; return 1 ;}
+  read -r t < <(git -C "$d" rev-parse --show-toplevel 2>/dev/null) ||:   # empty outside a repo
+  git -C "$d" config --list --show-origin | awk -F '\t' -v t="$t" '
+    { f = $1; sub(/^file:/, "", f); if (t != "" && f ~ /^\.git\//) f = t "/" f
+      print f " " substr($0, length($1) + 2) }' | LC_ALL=C sort -s -k1,1 ;}
+
 
 ## shell script fragments
 # local infile inpath infilep
