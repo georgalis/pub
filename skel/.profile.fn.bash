@@ -277,86 +277,18 @@ logerr   fn  8420e3638ccde6b2
 chktrue  fn  e21b7d3bc5b6f542
 __PROFILE_QUALIFY__
 
-# fortify the shell with git alias
-alias   gstatus='git status --short'
-alias   gls='git ls-files'
-alias   gdf='git diff --name-only'
-alias gdiff='git diff --minimal -U0'
-alias  gadd='git add'
-alias  gcom='git commit'
-alias gamend='git commit --amend --force-with-lease' # --no-edit may be prefered
-alias gpush='git push'
-alias gpull='git pull'
-alias   gbr='git branch'
-alias   gco='git checkout'
-#alias  gmv='git mv' # it can get messy, do it manually
-alias  glog='git log'
-alias  gref='git reflog'
-alias  grst='git reset HEAD'
-# RESTORE FILES  #  git checkout -- {opt-file-spec}
-# UNDO ADD       #  git reset       {opt-file-spec}
-# SEARCH COMMITS #  git log -G'{regex}' --full-history --all
-#=======================================================
-# https://git-scm.com/book/en/v2/Git-Tools-Reset-Demystified
-# Commit hash, at least four characters and unambiguous beginning
-#
-# Three Trees
-#  HEAD    : Last repo commit, next parent
-#  Index   : Local proposed, next repo commit
-#  Working : Sandbox
-#                           HEAD  Index Workdir  Safe?
-#==== Repo Commit ===========================================
-#  reset --soft [commit]     REF    -      -      YES
-#  reset        [commit]     REF   YES     -      YES
-#  reset --hard [commit]     REF   YES    YES      -
-#  checkout     <commit>     HEAD  YES    YES     YES
-#==== File =============================================
-#  reset    [commit] <paths>  -    YES     -      YES
-#  checkout [commit] <paths>  -    YES    YES      -
-#=======================================================
-# https://git-scm.com/docs/git-reset#_discussion
-# https://git-scm.com/docs/giteveryday
-# https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things
-#
-# git status # generic command
-# gstatus    # alias for git short form status of $@
-gst () { # short form status of $@ (or pwd repo), sorted
-  git status --short $@ | sed -e 's/^ /_/' -e 's/^\(.\) /\1_/' | sort ;}
- #git status --short $@ | awk '{s=$1; $1=""; sub(/[ ]* /,//,$2); printf "%-2s%s\n",s,$0}' | sort ;}
-gsta () { # git short form status of all repos below $@ (or pwd repo), sorted
-  local start=$@
-  [ "$start" ] || start='.'
-  find $start -name .git -type d | while IFS= read a ; do
-   ( cd "${a%/*}" ; gst ) | awk  -v a="${a%/*}/./" '{printf "%-2s",$1; $1=""; $2=a$2; printf "%s\n",$0}'
-   done | sort ;}
-gstat () { # find uncommitted changes to all repos below $@ (or current repo), sorted by time
-  # reports files with <space> in name as irregular... ("read a" doesn't evaluate quotes inserted by git)
-  gsta $@ | sed 's/^...//' | while IFS= read a ; do cksh -x "$a" ; done \
-    | sort -k5 | awk '{print substr($0, index($0,$6))}' ;}
-gcfg () { # report all the git config and where it comes from, repo dir may be specified as arg1
-  local a= b= d="$1" e="$OLDPWD" p=
-  [ "$d" ] || d='.'
-  [ -d "$d" ] || { chkerr "$FUNCNAME : '$d' not a dir" ; return 1 ;}
-  read p < <(pwd -P)
-  cd "$d" || { chkerr "$FUNCNAME : cannot cd to '$d'" ; return 1 ;}
-  read b < <(git rev-parse --show-toplevel)
-  git config --list | sed -e 's/=.*//' | sort -u \
-    | while read a; do git config --show-origin --get $a \
-      | awk -va="$a" -vb="$b" '{sub(/file:.git/,b"/.git");sub(/^file:/,"");print $1" "a"="$2}'
-      done | sort
-  cd "$e" ; cd "$p" # restore the working dir and the old working dir
-  } # 665104f8-20240524_142150
-
 
 # git aliases, reference notes, and status/config navigation functions
-# 6b275db7 20261219 three-trees table adds switch and restore rows; checkout marked superseded
+# 6b28ba67 20261220 gst arg1 limits the report to that dir or file
+# (no arg: whole repo); gsta fallback limited to its root
+#   three-trees table adds switch and restore rows; checkout marked superseded
 #   gsw, grs aliases replace gco; checkout split notes kept
 #   gst arg1 dir or dir/file; repo fallback; untracked files in gstat; all config values
 #   git -C per arg1, porcelain -z parse, cksh once per run
 # 665104f8 20240524 gcfg origin
 # depends: git, chkerr (operator error reporter); gstat also cksh (-k sort)
 # (c) 2026 George Georgalis <george@iuxta.com> Unlimited use with attribution.
-# fortify the shell with git aliases (aliases do not pass to child shells; each shell must load them)
+# fortify the shell with git aliases
 alias gstatus='git status --short'         # see gst, gsta, gstat
 alias     gls='git ls-files'
 alias     gdf='git diff --name-only'
@@ -414,28 +346,30 @@ alias    grst='git reset HEAD'             # unstage all, or the paths given
 # https://git-scm.com/docs/giteveryday
 # https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things
 #
-gst () { # short status of the repo at arg1 (dir, or dir/file; default .), blank XY as _, sorted
+gst () { # short status limited to arg1 (dir, or dir/file); no arg: the whole pwd repo; blank XY as _, sorted
   # C sort: ?? and staged (letter) entries first, worktree-only (_X) changes last for review
-  local p=${1:-.} d= f=
-  [ -d "$p" ] && d=$p || { d=${p%/*} f=${p##*/} ; [ "$d" != "$p" ] || d=. ;}
+  # runs from the dir (git -C), so paths are relative to it; pathspec . or the file limits the report
+  local p=${1-} d=. f=
+  [ -z "$p" ] || { [ -d "$p" ] && d=$p f=. || { d=${p%/*} f=${p##*/} ; [ "$d" != "$p" ] || d=. ;} ;}
   [ -d "$d" ] || { chkerr "$FUNCNAME : '$p' not a dir or dir/file" ; return 1 ;}
   git -C "$d" status --short ${f:+-- "$f"} | sed -e 's/^ /_/' -e 's/^\(.\) /\1_/' | LC_ALL=C sort ;}
 gsta () { # status of every repo below dirs args (default .) as 'XY root/./path', sorted
   # /./ marks the repo root (rsync -R style); -z keeps names unquoted, so spaces survive
-  # no repo below a root: report the enclosing repo; a name holding a newline is refused
+  # no repo below a root: report the enclosing repo, limited to that root; a newline in a name is refused
   # gsta_u (set by caller, e.g. gstat): --untracked-files mode, else the git config default
   local a= r= s= o= t= n=$'\n'
   for a in "${@:-.}" ; do
     [ -d "$a" ] || { chkerr "$FUNCNAME : '$a' not a dir" ; return 1 ;} ; done
-  # repo roots, NUL separated; .git dir or file (worktree, submodule); prune skips git internals
+  # repo root and pathspec pairs, NUL separated; .git dir or file (worktree, submodule); prune skips
+  # git internals; a repo found below reports whole (empty spec); the fallback reports the root's prefix
   for a in "${@:-.}" ; do t=
-    while IFS= read -r -d '' r ; do t=1 ; printf '%s\0' "${r%/.git}" ; done \
+    while IFS= read -r -d '' r ; do t=1 ; printf '%s\0\0' "${r%/.git}" ; done \
       < <(find "$a" -name .git -prune -print0)
-    [ -n "$t" ] || { read -r r < <(git -C "$a" rev-parse --show-toplevel 2>/dev/null) \
-      && printf '%s\0' "$r" || chkerr "$FUNCNAME : no repo at or below '$a'" ;}
-    done | while IFS= read -r -d '' r ; do
+    [ -n "$t" ] || { { read -r r && read -r t ;} < <(git -C "$a" rev-parse --show-toplevel --show-prefix 2>/dev/null) \
+      && printf '%s\0%s\0' "$r" "$t" || chkerr "$FUNCNAME : no repo at or below '$a'" ;}
+    done | while IFS= read -r -d '' r && IFS= read -r -d '' t ; do
     [[ $r != *$n* ]] || { chkerr "$FUNCNAME : newline in repo path, skipped: '${r//$n/?}'" ; continue ;}
-    git -C "$r" status --porcelain -z ${gsta_u:+--untracked-files="$gsta_u"} \
+    git -C "$r" status --porcelain -z ${gsta_u:+--untracked-files="$gsta_u"} ${t:+-- "$t"} \
       | while IFS= read -r -d '' s ; do o=${s:0:2}
         [[ $o != *[RC]* ]] || IFS= read -r -d '' t ||:   # drop the rename/copy origin record
         [[ $s != *$n* ]] || { s=${s:3} ; chkerr "$FUNCNAME : newline in name, skipped: '$r/./${s//$n/?}'" ; continue ;}
